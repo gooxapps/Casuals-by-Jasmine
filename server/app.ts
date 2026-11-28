@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express, { type Express } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { db, dbDialect } from './db/client.ts';
 import { initializeDatabase } from './db/seed.ts';
 import { publicRouter } from './routes/public.ts';
@@ -11,11 +12,40 @@ import { adminRouter } from './routes/admin.ts';
 
 let appPromise: Promise<Express> | null = null;
 
+function gzipJsonMiddleware(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const accept = String(req.headers['accept-encoding'] || '');
+  if (!accept.includes('gzip') || req.headers['x-no-compression']) {
+    next();
+    return;
+  }
+
+  const origJson = res.json.bind(res);
+  res.json = ((body: any) => {
+    const raw = JSON.stringify(body);
+    if (raw.length < 1024 || res.headersSent) {
+      return origJson(body);
+    }
+    try {
+      const gz = zlib.gzipSync(raw);
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Content-Length', String(gz.length));
+      return res.send(gz);
+    } catch {
+      return origJson(body);
+    }
+  }) as any;
+
+  next();
+}
+
 export async function createApiApp(): Promise<Express> {
   await initializeDatabase();
 
   const app = express();
   app.set('trust proxy', 1);
+  app.use(gzipJsonMiddleware);
   app.use(express.json({ limit: '2mb' }));
 
   // Serve locally uploaded media in non-serverless environments

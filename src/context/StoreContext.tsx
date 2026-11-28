@@ -66,19 +66,37 @@ const StoreContext = createContext<StoreContextValue | null>(null);
 
 const CART_STORAGE_KEY = 'cbj_cart_v1';
 const GUEST_WISHLIST_KEY = 'cbj_wishlist_v1';
+const STOREFRONT_CACHE_KEY = 'cbj_storefront_v1';
+
+const EMPTY_STOREFRONT: StorefrontState = {
+  settings: null,
+  sections: [],
+  collections: [],
+  navigation: [],
+  newArrivals: [],
+  bestSellers: [],
+  reviews: [],
+  events: [],
+};
+
+function readCachedStorefront(): StorefrontState | null {
+  try {
+    const raw = sessionStorage.getItem(STOREFRONT_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && Array.isArray(parsed.sections)) {
+      return { ...EMPTY_STOREFRONT, ...parsed };
+    }
+  } catch {
+    // ignore cache read errors
+  }
+  return null;
+}
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const [storefront, setStorefront] = useState<StorefrontState>({
-    settings: null,
-    sections: [],
-    collections: [],
-    navigation: [],
-    newArrivals: [],
-    bestSellers: [],
-    reviews: [],
-    events: [],
-  });
-  const [loadingStorefront, setLoadingStorefront] = useState(true);
+  const [initialCache] = useState<StorefrontState | null>(() => readCachedStorefront());
+  const [storefront, setStorefront] = useState<StorefrontState>(() => initialCache || EMPTY_STOREFRONT);
+  const [loadingStorefront, setLoadingStorefront] = useState(() => !initialCache);
 
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
@@ -122,7 +140,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch('/api/storefront');
       if (!res.ok) return;
       const data = await res.json();
-      setStorefront({
+      const nextState: StorefrontState = {
         settings: data.settings || null,
         sections: data.sections || [],
         collections: data.collections || [],
@@ -131,7 +149,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         bestSellers: data.bestSellers || [],
         reviews: data.reviews || [],
         events: data.events || [],
-      });
+      };
+      setStorefront(nextState);
+      try {
+        sessionStorage.setItem(STOREFRONT_CACHE_KEY, JSON.stringify(nextState));
+      } catch {
+        // ignore storage quota
+      }
     } catch {
       // Handled gracefully
     } finally {

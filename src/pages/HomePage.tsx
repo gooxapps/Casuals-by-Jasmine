@@ -17,7 +17,7 @@ import { SafeImage } from '../components/SafeImage';
 import { ProductCard } from '../components/ProductCard';
 
 export function HomePage() {
-  const { storefront, showToast } = useStore();
+  const { storefront, loadingStorefront, showToast } = useStore();
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterConsent, setNewsletterConsent] = useState(false);
   const [submittingNewsletter, setSubmittingNewsletter] = useState(false);
@@ -119,6 +119,9 @@ export function HomePage() {
                     <SafeImage
                       src={cfg.desktopImage || '/src/assets/images/cbj_hero_editorial_1795807455832.jpg'}
                       alt="Casuals by Jasmine African-Inspired Fashion Collection"
+                      loading="eager"
+                      decoding="sync"
+                      fetchPriority="high"
                       className={`w-full h-full object-cover ${cfg.imagePosition || 'object-top'} hidden sm:block`}
                     />
                     <SafeImage
@@ -128,6 +131,9 @@ export function HomePage() {
                         '/src/assets/images/cbj_hero_editorial_1795807455832.jpg'
                       }
                       alt="Casuals by Jasmine African-Inspired Fashion Collection"
+                      loading="eager"
+                      decoding="sync"
+                      fetchPriority="high"
                       className={`w-full h-full object-cover ${cfg.imagePosition || 'object-top'} sm:hidden`}
                     />
                     {cfg.accentScriptText && (
@@ -595,6 +601,35 @@ export function HomePage() {
         return null;
     }
   };
+
+  if (loadingStorefront && visibleSections.length === 0) {
+    return (
+      <div className="bg-gradient-to-br from-[#FFF1F6] via-[#FFF6F9] to-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+            <div className="lg:col-span-5 space-y-4">
+              <div className="h-6 w-28 bg-pink-200/50 rounded animate-pulse" />
+              <div className="h-12 w-72 bg-black/8 rounded-lg animate-pulse" />
+              <div className="h-6 w-60 bg-black/6 rounded animate-pulse" />
+              <div className="h-12 w-48 bg-[#D4145A]/20 rounded-full animate-pulse pt-2" />
+            </div>
+            <div className="lg:col-span-7">
+              <div className="rounded-2xl overflow-hidden shadow-lg border border-black/8 aspect-[16/10] bg-[#FFF1F6]">
+                <img
+                  src="/src/assets/images/cbj_hero_editorial_1795807455832.jpg"
+                  alt="Casuals by Jasmine African-Inspired Fashion Collection"
+                  loading="eager"
+                  decoding="sync"
+                  fetchPriority="high"
+                  className="w-full h-full object-cover object-top"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return <div>{visibleSections.map((s) => renderSection(s.section_key))}</div>;
 }

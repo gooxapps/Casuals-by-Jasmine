@@ -5,9 +5,20 @@ interface SafeImageProps {
   alt: string;
   className?: string;
   fallbackTitle?: string;
+  loading?: 'eager' | 'lazy';
+  decoding?: 'async' | 'sync' | 'auto';
+  fetchPriority?: 'high' | 'low' | 'auto';
 }
 
-export function SafeImage({ src, alt, className = '', fallbackTitle }: SafeImageProps) {
+export function SafeImage({
+  src,
+  alt,
+  className = '',
+  fallbackTitle,
+  loading = 'lazy',
+  decoding = 'async',
+  fetchPriority = 'auto',
+}: SafeImageProps) {
   const [errored, setErrored] = useState(false);
 
   useEffect(() => {
@@ -21,8 +32,10 @@ export function SafeImage({ src, alt, className = '', fallbackTitle }: SafeImage
         aria-label={alt}
       >
         <img
-          src="/assets/aistudio/image_55b8d6d3.png"
+          src="/assets/cbj-crest.png"
           alt="CBJ Crest"
+          loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           className="w-12 h-12 rounded-full object-contain opacity-80 mb-2"
         />
@@ -39,6 +52,9 @@ export function SafeImage({ src, alt, className = '', fallbackTitle }: SafeImage
     <img
       src={src}
       alt={alt}
+      loading={loading}
+      decoding={decoding}
+      fetchPriority={fetchPriority}
       referrerPolicy="no-referrer"
       onError={() => setErrored(true)}
       className={className}

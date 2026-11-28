@@ -23,7 +23,11 @@ export function StoreHeader() {
   const [bannerDismissed, setBannerDismissed] = useState(false);
 
   const settings = storefront.settings;
-  const logoUrl = settings?.logo_url || '/assets/aistudio/image_55b8d6d3.png';
+  const rawLogoUrl = settings?.logo_url;
+  const logoUrl =
+    !rawLogoUrl || rawLogoUrl === '/assets/aistudio/image_55b8d6d3.png'
+      ? '/assets/cbj-crest.png'
+      : rawLogoUrl;
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -133,6 +137,9 @@ export function StoreHeader() {
             <SafeImage
               src={logoUrl}
               alt="Casuals by Jasmine (CBJ) Logo"
+              loading="eager"
+              decoding="sync"
+              fetchPriority="high"
               className="w-9 h-9 lg:w-12 lg:h-12 rounded-full object-contain border border-black/10 bg-white"
             />
             <span className="font-editorial text-base sm:text-lg lg:text-xl font-semibold tracking-tight text-[#111111] whitespace-nowrap">

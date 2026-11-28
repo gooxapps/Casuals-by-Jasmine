@@ -10,11 +10,19 @@ import {
   hydrateProducts,
   validateAndPriceCart,
 } from '../services/storeHelpers.ts';
+import { getCachedStorefront, setCachedStorefront } from '../services/cache.ts';
 
 export const publicRouter = Router();
 
 publicRouter.get('/storefront', async (_req, res) => {
   try {
+    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+    const cached = getCachedStorefront();
+    if (cached) {
+      res.json(cached);
+      return;
+    }
+
     const [settings, sections, collections, navRows, latestRaw, bestRaw, reviewRows, eventRows] =
       await Promise.all([
         getWebsiteSettings(),
@@ -59,7 +67,7 @@ publicRouter.get('/storefront', async (_req, res) => {
       hydrateProducts(bestRaw),
     ]);
 
-    res.json({
+    const payload = {
       settings,
       sections,
       collections,
@@ -79,7 +87,10 @@ publicRouter.get('/storefront', async (_req, res) => {
         ...e,
         is_published: asBool(e.is_published),
       })),
-    });
+    };
+
+    setCachedStorefront(payload, 30_000);
+    res.json(payload);
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Failed to load storefront' });
   }

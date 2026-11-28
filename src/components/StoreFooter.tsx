@@ -7,7 +7,11 @@ import { SafeImage } from './SafeImage';
 export function StoreFooter() {
   const { storefront } = useStore();
   const settings = storefront.settings;
-  const logoUrl = settings?.logo_url || '/assets/aistudio/image_55b8d6d3.png';
+  const rawLogoUrl = settings?.logo_url;
+  const logoUrl =
+    !rawLogoUrl || rawLogoUrl === '/assets/aistudio/image_55b8d6d3.png'
+      ? '/assets/cbj-crest.png'
+      : rawLogoUrl;
 
   const shopLinks = storefront.navigation.filter(
     (n) => n.location === 'footer_shop' && n.is_visible

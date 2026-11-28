@@ -23,8 +23,20 @@ import {
 } from '../services/storeHelpers.ts';
 import type { AdminRole } from '../../src/types/store.ts';
 import { renderInvoicePdfBuffer, type InvoicePdfData } from '../services/invoicePdf.ts';
+import { invalidateStorefrontCache } from '../services/cache.ts';
 
 export const adminRouter = Router();
+
+adminRouter.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.on('finish', () => {
+      if (res.statusCode < 400) {
+        invalidateStorefrontCache();
+      }
+    });
+  }
+  next();
+});
 
 const UPLOAD_DIR = path.resolve(process.cwd(), 'public', 'uploads');
 
