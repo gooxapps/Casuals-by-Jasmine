@@ -54,9 +54,31 @@ function getSqliteDb(): any {
       : path.resolve(process.cwd(), '.data');
     fs.mkdirSync(dataDir, { recursive: true });
     const dbPath = path.join(dataDir, 'cbj.db');
-    sqliteDb = new DatabaseSyncCtor(dbPath);
-    sqliteDb.exec('PRAGMA journal_mode = WAL;');
-    sqliteDb.exec('PRAGMA foreign_keys = ON;');
+
+    const openCleanDb = () => {
+      const instance = new DatabaseSyncCtor(dbPath);
+      instance.exec('PRAGMA quick_check;');
+      instance.exec('PRAGMA journal_mode = DELETE;');
+      instance.exec('PRAGMA foreign_keys = ON;');
+      return instance;
+    };
+
+    try {
+      sqliteDb = openCleanDb();
+    } catch (err: any) {
+      const msg = String(err?.message || '').toLowerCase();
+      if (msg.includes('malformed') || err?.code === 'ERR_SQLITE_ERROR') {
+        for (const suffix of ['', '-wal', '-shm', '-journal']) {
+          const target = `${dbPath}${suffix}`;
+          if (fs.existsSync(target)) {
+            fs.rmSync(target, { force: true });
+          }
+        }
+        sqliteDb = openCleanDb();
+      } else {
+        throw err;
+      }
+    }
   }
   return sqliteDb;
 }

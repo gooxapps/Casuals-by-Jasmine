@@ -9,6 +9,7 @@ import {
   MessageCircle,
   Phone,
   Send,
+  Sparkles,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import type { CmsPage } from '../types/store';
@@ -21,11 +22,18 @@ const INQUIRY_TOPICS = [
   'General Inquiry',
 ];
 
+const DEFAULT_CONTACT_INTRO =
+  'We are based in Canada and proudly serve customers across Canada and the United States. Whether you need sizing guidance on a flowing Boubou, assistance with an existing order, or styling support for an upcoming celebration, our boutique team is delighted to help.';
+
 export function ContactPage() {
   const { storefront, customer, showToast } = useStore();
   const [searchParams] = useSearchParams();
   const settings = storefront.settings;
   const whatsappDigits = (settings?.whatsapp_number || '').replace(/\D/g, '');
+  const addressLabel =
+    settings?.business_address && settings.business_address.trim() !== 'Canada'
+      ? settings.business_address
+      : 'Canada · Serving Canada & USA';
 
   const [cmsPage, setCmsPage] = useState<CmsPage | null>(null);
   const [fullName, setFullName] = useState('');
@@ -68,6 +76,11 @@ export function ContactPage() {
       setSubject('Order & Shipping');
     }
   }, [searchParams]);
+
+  const cleanCmsIntro =
+    cmsPage?.content && !cmsPage.content.includes('once configured by our studio team')
+      ? cmsPage.content
+      : DEFAULT_CONTACT_INTRO;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,30 +131,42 @@ export function ContactPage() {
 
   return (
     <div className="bg-white">
-      {/* Editorial Header */}
-      <section className="border-b border-black/8 bg-gradient-to-b from-[#FFF1F6]/70 to-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#D4145A] mb-3">
-            Casuals by Jasmine · Canada &amp; USA Concierge
+      {/* Blush Editorial Header matching CBJ Storefront */}
+      <section className="relative overflow-hidden border-b border-black/6 bg-[#FCECF3]">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 1440 220"
+          preserveAspectRatio="none"
+          className="hidden sm:block absolute inset-0 w-full h-full pointer-events-none opacity-55"
+        >
+          <path
+            d="M0,70 C280,10 520,170 860,100 C1120,45 1290,140 1440,55 L1440,0 L0,0 Z"
+            fill="#FFFFFF"
+            fillOpacity="0.55"
+          />
+        </svg>
+
+        <div className="relative z-10 max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
+          <p className="font-script text-[26px] sm:text-[30px] text-[#111111] leading-none mb-2">
+            We&apos;d love to hear from you
           </p>
-          <h1 className="font-editorial text-4xl sm:text-5xl font-bold text-[#111111] max-w-2xl">
-            {cmsPage?.title || 'Contact Our Boutique Team'}
+          <h1 className="font-editorial text-4xl sm:text-5xl font-bold text-[#111111]">
+            Contact <span className="text-[#D4145A]">Casuals by Jasmine</span>
           </h1>
-          <p className="mt-4 text-base text-neutral-600 max-w-2xl leading-relaxed whitespace-pre-line">
-            {cmsPage?.content ||
-              'Whether you need sizing guidance on a flowing Boubou, assistance with an order across Canada or the United States, or styling support for an upcoming celebration, our team is delighted to help.'}
+          <p className="mt-3 text-sm sm:text-base text-[#111111]/80 max-w-2xl leading-relaxed whitespace-pre-line">
+            {cleanCmsIntro}
           </p>
         </div>
       </section>
 
       {/* Main Split Content */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+      <section className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-14">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
           {/* Left Column: Direct Store Channels & Quick Links */}
-          <div className="lg:col-span-5 space-y-8">
-            <div className="space-y-5">
+          <div className="lg:col-span-5 space-y-7">
+            <div className="space-y-4">
               <h2 className="font-editorial text-2xl font-bold text-[#111111]">
-                Direct Channels
+                Boutique <span className="text-[#D4145A]">Channels</span>
               </h2>
 
               <div className="divide-y divide-black/8 border-y border-black/8">
@@ -152,31 +177,27 @@ export function ContactPage() {
                       Boutique Base &amp; Shipping Region
                     </div>
                     <div className="text-sm font-medium text-[#111111] mt-0.5">
-                      {settings?.business_address || 'Canada · Serving Canada & USA'}
+                      {addressLabel}
                     </div>
                   </div>
                 </div>
 
-                <div className="py-4 flex items-start gap-3.5">
-                  <Mail className="w-5 h-5 text-[#D4145A] shrink-0 mt-0.5" />
-                  <div>
-                    <div className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                      Customer Care Email
-                    </div>
-                    {settings?.contact_email ? (
+                {settings?.contact_email && (
+                  <div className="py-4 flex items-start gap-3.5">
+                    <Mail className="w-5 h-5 text-[#D4145A] shrink-0 mt-0.5" />
+                    <div>
+                      <div className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                        Customer Care Email
+                      </div>
                       <a
                         href={`mailto:${settings.contact_email}`}
                         className="text-sm font-medium text-[#111111] hover:text-[#D4145A] mt-0.5 inline-block break-all"
                       >
                         {settings.contact_email}
                       </a>
-                    ) : (
-                      <p className="text-sm text-neutral-600 mt-0.5">
-                        Use the inquiry form to message our studio team directly.
-                      </p>
-                    )}
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {settings?.contact_phone && (
                   <div className="py-4 flex items-start gap-3.5">
@@ -199,9 +220,9 @@ export function ContactPage() {
                   <Clock className="w-5 h-5 text-[#D4145A] shrink-0 mt-0.5" />
                   <div>
                     <div className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                      Response Hours
+                      Customer Care Hours
                     </div>
-                    <div className="text-sm text-[#111111] mt-0.5">
+                    <div className="text-sm font-medium text-[#111111] mt-0.5">
                       Monday – Friday · 9:00 AM – 6:00 PM EST
                     </div>
                     <p className="text-xs text-neutral-500 mt-0.5">
@@ -212,15 +233,15 @@ export function ContactPage() {
               </div>
             </div>
 
-            {whatsappDigits && (
-              <div className="rounded-2xl bg-[#FFF1F6] border border-[#D4145A]/15 p-6 space-y-3">
-                <div className="text-xs font-semibold uppercase tracking-wider text-[#D4145A]">
+            {whatsappDigits ? (
+              <div className="rounded-2xl bg-gradient-to-br from-[#FBE5EF] via-[#FFF4F8] to-white border border-[#D4145A]/15 p-6 space-y-3">
+                <div className="font-editorial italic text-sm font-semibold text-[#D4145A]">
                   Instant Concierge
                 </div>
                 <h3 className="font-editorial text-xl font-bold text-[#111111]">
                   Prefer WhatsApp Styling Help?
                 </h3>
-                <p className="text-sm text-neutral-600">
+                <p className="text-sm text-neutral-700">
                   Chat with Casuals by Jasmine directly on WhatsApp for quick outfit availability,
                   sizing advice, or pending order follow-up.
                 </p>
@@ -231,11 +252,32 @@ export function ContactPage() {
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#D4145A] hover:bg-[#B0104A] text-white text-sm font-semibold transition-colors"
+                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#D4145A] hover:bg-[#B0104A] text-white text-xs font-semibold transition-colors"
                 >
                   <MessageCircle className="w-4 h-4" />
                   <span>Message Us on WhatsApp</span>
                 </a>
+              </div>
+            ) : (
+              <div className="rounded-2xl bg-gradient-to-br from-[#FBE5EF] via-[#FFF4F8] to-white border border-[#D4145A]/15 p-6 space-y-3">
+                <div className="flex items-center gap-2 text-[#D4145A] font-editorial italic text-sm font-semibold">
+                  <Sparkles className="w-4 h-4" />
+                  <span>Personalized Styling &amp; Sizing</span>
+                </div>
+                <h3 className="font-editorial text-xl font-bold text-[#111111]">
+                  Need Help Choosing Your Fit?
+                </h3>
+                <p className="text-sm text-neutral-700">
+                  Share your event date, preferred silhouette, or order number in the form and our
+                  Canadian styling team will guide you smoothly.
+                </p>
+                <Link
+                  to="/collections"
+                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#D4145A] hover:bg-[#B0104A] text-white text-xs font-semibold transition-colors"
+                >
+                  <span>Explore Collections</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
               </div>
             )}
 
@@ -289,13 +331,13 @@ export function ContactPage() {
                     <button
                       type="button"
                       onClick={() => setSubmittedRef(null)}
-                      className="px-5 py-2.5 rounded-xl bg-[#D4145A] hover:bg-[#B0104A] text-white text-sm font-semibold transition-colors"
+                      className="px-6 py-2.5 rounded-full bg-[#D4145A] hover:bg-[#B0104A] text-white text-sm font-semibold transition-colors"
                     >
                       Send Another Inquiry
                     </button>
                     <Link
                       to="/shop"
-                      className="px-5 py-2.5 rounded-xl border border-black/15 text-sm font-semibold text-[#111111] hover:border-[#D4145A] hover:text-[#D4145A] transition-colors"
+                      className="px-6 py-2.5 rounded-full border border-black/15 text-sm font-semibold text-[#111111] hover:border-[#D4145A] hover:text-[#D4145A] transition-colors"
                     >
                       Continue Shopping
                     </Link>
@@ -305,7 +347,7 @@ export function ContactPage() {
                 <form onSubmit={handleSubmit} className="space-y-6">
                   <div>
                     <h2 className="font-editorial text-2xl font-bold text-[#111111]">
-                      Send Us a Message
+                      Send Us a <span className="text-[#D4145A]">Message</span>
                     </h2>
                     <p className="text-sm text-neutral-500 mt-1">
                       Select a topic below and share how our styling or support team can assist you.
@@ -325,7 +367,7 @@ export function ContactPage() {
                             key={topic}
                             type="button"
                             onClick={() => setSubject(topic)}
-                            className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors border ${
+                            className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors border ${
                               active
                                 ? 'bg-[#D4145A] text-white border-[#D4145A]'
                                 : 'bg-white text-[#111111] border-black/12 hover:border-[#D4145A]/50 hover:text-[#D4145A]'
@@ -351,7 +393,7 @@ export function ContactPage() {
                         maxLength={120}
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        placeholder="Adaeze Okafor"
+                        placeholder="Your full name"
                         className="w-full px-3.5 py-2.5 rounded-xl border border-black/15 text-sm focus:outline-none focus:border-[#D4145A]"
                       />
                     </div>
@@ -443,7 +485,7 @@ export function ContactPage() {
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#D4145A] hover:bg-[#B0104A] disabled:opacity-60 text-white text-sm font-semibold transition-colors"
+                      className="inline-flex items-center justify-center gap-2 px-7 py-3 rounded-full bg-[#D4145A] hover:bg-[#B0104A] disabled:opacity-60 text-white text-sm font-semibold transition-colors"
                     >
                       <Send className="w-4 h-4" />
                       <span>{submitting ? 'Sending Message...' : 'Send Message'}</span>

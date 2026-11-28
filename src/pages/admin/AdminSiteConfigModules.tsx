@@ -1005,6 +1005,8 @@ export function AdminSettingsModule({ mode = 'settings' }: { mode?: 'settings' |
   const [subscribers, setSubscribers] = useState<any[]>([]);
   const [flwEnvConfigured, setFlwEnvConfigured] = useState(false);
   const [flwCadEnvVerified, setFlwCadEnvVerified] = useState(false);
+  const [sqServerConfigured, setSqServerConfigured] = useState(false);
+  const [sqLocationConfigured, setSqLocationConfigured] = useState(false);
   const [uploadingOg, setUploadingOg] = useState(false);
 
   useEffect(() => {
@@ -1015,6 +1017,8 @@ export function AdminSettingsModule({ mode = 'settings' }: { mode?: 'settings' |
         setSubscribers(d.subscribers || []);
         setFlwEnvConfigured(Boolean(d.flutterwaveServerConfigured));
         setFlwCadEnvVerified(Boolean(d.flutterwaveCadEnvVerified));
+        setSqServerConfigured(Boolean(d.squareServerConfigured));
+        setSqLocationConfigured(Boolean(d.squareLocationConfigured));
       });
   }, [adminToken]);
 
@@ -1481,6 +1485,88 @@ export function AdminSettingsModule({ mode = 'settings' }: { mode?: 'settings' |
               }
             />
             <span>Merchant CAD Currency & Settlement Confirmed</span>
+          </label>
+        </div>
+      </div>
+
+      {/* Square Payments Integration */}
+      <div className="bg-white rounded-2xl border border-black/8 p-6 space-y-4">
+        <h2 className="text-sm font-bold">Square Payments Gateway (Canada / CAD)</h2>
+        <div
+          className={`p-4 rounded-xl border text-xs flex items-start gap-3 ${
+            sqServerConfigured && sqLocationConfigured
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              : 'bg-amber-50 border-amber-200 text-amber-900'
+          }`}
+        >
+          {sqServerConfigured && sqLocationConfigured ? (
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+          ) : (
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          )}
+          <div>
+            <p className="font-semibold">
+              {sqServerConfigured && sqLocationConfigured
+                ? `Square server credentials confirmed (${settings.square_environment || 'sandbox'})`
+                : 'Square card checkout is currently disabled or missing server credentials.'}
+            </p>
+            <p className="mt-1">
+              To accept secure card payments with Square Web Payments SDK, configure{' '}
+              <code>SQUARE_ACCESS_TOKEN</code>, <code>SQUARE_APPLICATION_ID</code>,{' '}
+              <code>SQUARE_LOCATION_ID</code>, and <code>SQUARE_ENVIRONMENT</code> (sandbox or production)
+              in your server environment variables. Secret access tokens are never exposed to the browser.
+            </p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold mb-1">Square Application ID</label>
+            <input
+              type="text"
+              value={settings.square_application_id || ''}
+              onChange={(e) =>
+                setSettings({ ...settings, square_application_id: e.target.value })
+              }
+              placeholder="sandbox-sq0idb-..."
+              className="w-full px-3 py-2 rounded-lg border border-black/15 text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">Square Location ID</label>
+            <input
+              type="text"
+              value={settings.square_location_id || ''}
+              onChange={(e) =>
+                setSettings({ ...settings, square_location_id: e.target.value })
+              }
+              placeholder="L..."
+              className="w-full px-3 py-2 rounded-lg border border-black/15 text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">Square Environment</label>
+            <select
+              value={settings.square_environment || 'sandbox'}
+              onChange={(e) =>
+                setSettings({ ...settings, square_environment: e.target.value })
+              }
+              className="w-full px-3 py-2 rounded-lg border border-black/15 text-xs bg-white"
+            >
+              <option value="sandbox">Sandbox (Testing)</option>
+              <option value="production">Production (Live)</option>
+            </select>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-6 text-xs font-medium pt-2">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={Boolean(settings.square_enabled)}
+              onChange={(e) =>
+                setSettings({ ...settings, square_enabled: e.target.checked })
+              }
+            />
+            <span>Enable Square Card Checkout</span>
           </label>
         </div>
       </div>

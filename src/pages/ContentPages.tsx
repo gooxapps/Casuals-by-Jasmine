@@ -82,12 +82,6 @@ export function CmsContentPage({ forcedSlug }: { forcedSlug?: string }) {
                 <span>{settings.contact_phone}</span>
               </div>
             )}
-            {!settings?.contact_email && !settings?.contact_phone && !whatsappDigits && (
-              <p className="text-xs text-neutral-500">
-                Store email, phone, and WhatsApp details can be added in Admin &gt; Website
-                Settings.
-              </p>
-            )}
           </div>
 
           <div className="flex flex-col justify-center items-start gap-3">

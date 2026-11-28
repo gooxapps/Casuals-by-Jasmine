@@ -509,3 +509,316 @@ checkoutRouter.post('/webhooks/flutterwave', async (req, res) => {
     res.status(500).json({ error: err.message || 'Webhook error' });
   }
 });
+
+// ---------- Square Payments Integration (Canada / CAD) ----------
+
+async function verifyAndSettleSquarePayment(
+  paymentId: string,
+  orderReference: string,
+  amountCents: number,
+  currency: string,
+  rawPayload: any
+): Promise<{ status: string; orderReference: string }> {
+  const order = await db.queryOne<any>('SELECT * FROM orders WHERE order_reference = $1', [orderReference]);
+  if (!order) {
+    throw new Error('Associated order record not found.');
+  }
+
+  const currencyMatch = String(currency || '').toUpperCase() === 'CAD';
+  const amountValid = Number(amountCents) >= Number(order.total_cents);
+
+  if (!currencyMatch || !amountValid) {
+    await db.execute(
+      `UPDATE payments SET status = 'Failed', provider_transaction_id = $1, raw_payload = $2 WHERE transaction_reference = $3`,
+      [paymentId, JSON.stringify(rawPayload), orderReference]
+    );
+    await db.execute(
+      `UPDATE orders SET payment_status = 'Failed', updated_at = NOW() WHERE id = $1 AND payment_status != 'Successful'`,
+      [order.id]
+    );
+    return { status: 'Failed', orderReference };
+  }
+
+  await withTransaction(async (tx) => {
+    const freshOrder = await tx.queryOne<any>('SELECT * FROM orders WHERE id = $1', [order.id]);
+    if (!freshOrder || freshOrder.payment_status === 'Successful') {
+      return; // Idempotent exit
+    }
+
+    await tx.execute(
+      `UPDATE payments
+       SET status = 'Successful', provider_transaction_id = $1, raw_payload = $2, verified_at = NOW()
+       WHERE transaction_reference = $3`,
+      [paymentId, JSON.stringify(rawPayload), orderReference]
+    );
+
+    await tx.execute(
+      `UPDATE orders
+       SET payment_status = 'Successful', order_status = 'Paid', updated_at = NOW()
+       WHERE id = $1`,
+      [order.id]
+    );
+
+    const items = await tx.query<any>('SELECT * FROM order_items WHERE order_id = $1', [order.id]);
+    for (const item of items) {
+      const variant = await tx.queryOne<{ stock_quantity: number }>(
+        'SELECT stock_quantity FROM product_variants WHERE id = $1',
+        [item.variant_id]
+      );
+      const prevStock = Number(variant?.stock_quantity || 0);
+      const newStock = Math.max(0, prevStock - Number(item.quantity));
+      await tx.execute(
+        'UPDATE product_variants SET stock_quantity = $1 WHERE id = $2',
+        [newStock, item.variant_id]
+      );
+      await tx.execute(
+        `INSERT INTO stock_movements (id, variant_id, product_id, delta, previous_stock, new_stock, reason, reference_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          `sm_${crypto.randomUUID()}`,
+          item.variant_id,
+          item.product_id,
+          -Number(item.quantity),
+          prevStock,
+          newStock,
+          'Verified Square Sale',
+          order.order_reference,
+        ]
+      );
+    }
+  });
+
+  return { status: 'Successful', orderReference };
+}
+
+checkoutRouter.post(
+  '/payments/square/charge',
+  optionalCustomer,
+  rateLimit({ windowMs: 60_000, max: 10, keyPrefix: 'sq-charge' }),
+  async (req: RequestWithAuth, res) => {
+    try {
+      const accessToken = process.env.SQUARE_ACCESS_TOKEN;
+      const locationId = process.env.SQUARE_LOCATION_ID;
+      const environment = process.env.SQUARE_ENVIRONMENT || 'sandbox';
+      const settings = await getWebsiteSettings();
+
+      if (!accessToken || !locationId || (!settings.square_enabled && !process.env.SQUARE_ACCESS_TOKEN)) {
+        res.status(400).json({
+          error:
+            'Square card payments are currently disabled or missing server credentials (SQUARE_ACCESS_TOKEN & SQUARE_LOCATION_ID).',
+        });
+        return;
+      }
+
+      const sourceId = String(req.body?.sourceId || '').trim();
+      if (!sourceId) {
+        res.status(400).json({ error: 'Missing payment card token (sourceId).' });
+      }
+
+      const payload = validateCheckoutPayload(req.body);
+      const { lines, subtotalCents } = await validateAndPriceCart(payload.items);
+      const pricing = calculateShippingAndTax({
+        settings,
+        subtotalCents,
+        country: payload.country,
+        provinceState: payload.provinceState,
+        shippingZoneId: payload.shippingZoneId,
+      });
+
+      const orderId = `ord_${crypto.randomUUID()}`;
+      const orderReference = generateOrderReference();
+
+      // Save pending order and payment record first
+      await withTransaction(async (tx) => {
+        for (const line of lines) {
+          const v = await tx.queryOne<{ stock_quantity: number }>(
+            'SELECT stock_quantity FROM product_variants WHERE id = $1',
+            [line.variantId]
+          );
+          if (!v || Number(v.stock_quantity) < line.quantity) {
+            throw new Error(`Insufficient stock for ${line.productName} (${line.size} / ${line.color}).`);
+          }
+        }
+
+        await tx.execute(
+          `INSERT INTO orders (
+            id, order_reference, customer_id, customer_name, customer_email, customer_phone,
+            country, province_state, city, address_line, postal_code, notes,
+            currency, subtotal_cents, shipping_cents, tax_cents, total_cents,
+            shipping_method_name, order_channel, payment_method, payment_status, order_status
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)`,
+          [
+            orderId,
+            orderReference,
+            req.customerUser?.id || null,
+            payload.customerName,
+            payload.customerEmail,
+            payload.customerPhone,
+            payload.country,
+            payload.provinceState,
+            payload.city,
+            payload.addressLine,
+            payload.postalCode,
+            payload.notes,
+            'CAD',
+            subtotalCents,
+            pricing.shippingCents,
+            pricing.taxCents,
+            pricing.totalCents,
+            pricing.shippingMethodName,
+            'online',
+            'square',
+            'Pending',
+            'Payment Pending',
+          ]
+        );
+
+        for (const line of lines) {
+          await tx.execute(
+            `INSERT INTO order_items (
+              id, order_id, product_id, variant_id, product_name, sku, size, color,
+              quantity, unit_price_cents, line_total_cents, image_url
+            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+            [
+              `oi_${crypto.randomUUID()}`,
+              orderId,
+              line.productId,
+              line.variantId,
+              line.productName,
+              line.sku,
+              line.size,
+              line.color,
+              line.quantity,
+              line.unitPriceCents,
+              line.lineTotalCents,
+              line.imageUrl,
+            ]
+          );
+        }
+
+        await tx.execute(
+          `INSERT INTO payments (id, order_id, provider, transaction_reference, amount_cents, currency, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [
+            `pay_${crypto.randomUUID()}`,
+            orderId,
+            'square',
+            orderReference,
+            pricing.totalCents,
+            'CAD',
+            'Pending',
+          ]
+        );
+      });
+
+      const squareApiBase =
+        environment === 'production'
+          ? 'https://connect.squareup.com'
+          : 'https://connect.squareupsandbox.com';
+
+      const sqResponse = await fetch(`${squareApiBase}/v2/payments`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+          'Square-Version': '2024-01-18',
+        },
+        body: JSON.stringify({
+          source_id: sourceId,
+          idempotency_key: orderReference,
+          amount_money: {
+            amount: pricing.totalCents,
+            currency: 'CAD',
+          },
+          location_id: locationId,
+          buyer_email_address: payload.customerEmail,
+          note: `CBJ Order ${orderReference}`,
+        }),
+      });
+
+      const sqData = (await sqResponse.json()) as any;
+      const paymentObj = sqData?.payment;
+
+      if (!sqResponse.ok || !paymentObj || paymentObj.status !== 'COMPLETED') {
+        const errDesc = sqData?.errors?.[0]?.detail || 'Square payment authorization failed.';
+        await db.execute(`UPDATE orders SET payment_status = 'Failed', order_status = 'Cancelled' WHERE order_reference = $1`, [orderReference]);
+        await db.execute(`UPDATE payments SET status = 'Failed', raw_payload = $1 WHERE transaction_reference = $2`, [JSON.stringify(sqData || {}), orderReference]);
+        res.status(400).json({ error: errDesc });
+        return;
+      }
+
+      const paymentId = String(paymentObj.id);
+      await verifyAndSettleSquarePayment(paymentId, orderReference, pricing.totalCents, 'CAD', paymentObj);
+
+      res.status(201).json({
+        success: true,
+        orderReference,
+        paymentId,
+      });
+    } catch (err: any) {
+      res.status(400).json({ error: err.message || 'Square payment processing failed' });
+    }
+  }
+);
+
+checkoutRouter.post('/webhooks/square', async (req, res) => {
+  try {
+    const signatureKey = process.env.SQUARE_WEBHOOK_SIGNATURE_KEY;
+    const signatureHeader = String(req.headers['x-square-signature'] || '');
+
+    if (signatureKey && signatureHeader) {
+      const rawBody = JSON.stringify(req.body || {});
+      const appUrl = process.env.APP_URL || `${req.protocol}://${req.get('host')}`;
+      const notificationUrl = process.env.SQUARE_WEBHOOK_NOTIFICATION_URL || `${appUrl}/api/webhooks/square`;
+      const hmac = crypto.createHmac('sha256', signatureKey).update(notificationUrl + rawBody).digest('base64');
+      if (hmac !== signatureHeader) {
+        res.status(401).json({ error: 'Invalid Square webhook signature' });
+        return;
+      }
+    }
+
+    const event = req.body;
+    const eventId = String(event?.event_id || event?.id || '');
+    const eventType = String(event?.type || '');
+    if (!eventId) {
+      res.status(400).json({ error: 'Invalid Square webhook event' });
+      return;
+    }
+
+    const existing = await db.queryOne<{ id: string }>(
+      'SELECT id FROM webhook_events WHERE event_id = $1',
+      [`sq_${eventId}`]
+    );
+    if (existing) {
+      res.json({ received: true, duplicate: true });
+      return;
+    }
+
+    const payloadHash = crypto
+      .createHash('sha256')
+      .update(JSON.stringify(event || {}))
+      .digest('hex');
+
+    await db.execute(
+      `INSERT INTO webhook_events (id, provider, event_id, payload_hash) VALUES ($1, $2, $3, $4)`,
+      [`wh_${crypto.randomUUID()}`, 'square', `sq_${eventId}`, payloadHash]
+    );
+
+    if (eventType === 'payment.updated' || eventType === 'payment.created') {
+      const payment = event?.data?.object?.payment;
+      const note = String(payment?.note || '');
+      const match = note.match(/CBJ-([A-Z0-9]+)/);
+      const orderRef = match ? `CBJ-${match[1]}` : null;
+
+      if (orderRef && payment?.status === 'COMPLETED') {
+        const amt = Number(payment?.amount_money?.amount || 0);
+        const curr = String(payment?.amount_money?.currency || 'CAD');
+        await verifyAndSettleSquarePayment(String(payment.id), orderRef, amt, curr, payment);
+      }
+    }
+
+    res.json({ received: true, type: eventType });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || 'Square webhook error' });
+  }
+});

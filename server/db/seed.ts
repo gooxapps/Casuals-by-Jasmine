@@ -380,6 +380,10 @@ export const DEFAULT_SETTINGS: WebsiteSettings = {
   flutterwave_enabled: false,
   flutterwave_cad_verified: process.env.FLUTTERWAVE_CAD_VERIFIED === 'true',
   flutterwave_public_key: process.env.FLUTTERWAVE_PUBLIC_KEY || '',
+  square_enabled: false,
+  square_application_id: process.env.SQUARE_APPLICATION_ID || '',
+  square_location_id: process.env.SQUARE_LOCATION_ID || '',
+  square_environment: process.env.SQUARE_ENVIRONMENT || 'sandbox',
   seo_default_title: 'Casuals by Jasmine (CBJ) — Elegant African Fashion',
   seo_default_description:
     'Canadian-based African-inspired ready-to-wear fashion boutique. Elegance. Confidence. Comfort. Shipping across Canada & USA.',
@@ -1293,7 +1297,7 @@ async function runInitializeDatabase(): Promise<void> {
         id: 'page_contact',
         slug: 'contact',
         title: 'Contact Us',
-        content: `We are based in Canada and proudly serve customers across Canada and the United States.\n\nFor sizing guidance, styling questions, or order inquiries, reach out via our configured store contact channels below or through our WhatsApp ordering line once configured by our studio team.`,
+        content: `We are based in Canada and proudly serve customers across Canada and the United States.\n\nWhether you need sizing guidance on a flowing Boubou, assistance with an order, or styling advice for an upcoming celebration, our boutique team is delighted to help.`,
       },
       {
         id: 'page_faq',
@@ -1342,6 +1346,13 @@ async function runInitializeDatabase(): Promise<void> {
         ]
       );
     }
+  } else {
+    await db.execute(
+      `UPDATE pages SET content = $1 WHERE slug = 'contact' AND content LIKE '%once configured by our studio team%'`,
+      [
+        `We are based in Canada and proudly serve customers across Canada and the United States.\n\nWhether you need sizing guidance on a flowing Boubou, assistance with an order, or styling advice for an upcoming celebration, our boutique team is delighted to help.`,
+      ]
+    );
   }
 
   // Seed Navigation items if empty

@@ -48,6 +48,12 @@ export async function getWebsiteSettings(): Promise<WebsiteSettings> {
         process.env.FLUTTERWAVE_CAD_VERIFIED === 'true' && Boolean(parsed.flutterwave_cad_verified),
       flutterwave_public_key:
         parsed.flutterwave_public_key || process.env.FLUTTERWAVE_PUBLIC_KEY || '',
+      square_application_id:
+        process.env.SQUARE_APPLICATION_ID || parsed.square_application_id || '',
+      square_location_id:
+        process.env.SQUARE_LOCATION_ID || parsed.square_location_id || '',
+      square_environment:
+        process.env.SQUARE_ENVIRONMENT || parsed.square_environment || 'sandbox',
     };
   } catch {
     return { ...DEFAULT_SETTINGS };

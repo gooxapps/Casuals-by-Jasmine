@@ -1707,6 +1707,8 @@ adminRouter.get('/settings', requireAdmin(ALL_ROLES), async (_req, res) => {
     settings,
     flutterwaveServerConfigured: Boolean(process.env.FLUTTERWAVE_SECRET_KEY),
     flutterwaveCadEnvVerified: process.env.FLUTTERWAVE_CAD_VERIFIED === 'true',
+    squareServerConfigured: Boolean(process.env.SQUARE_ACCESS_TOKEN),
+    squareLocationConfigured: Boolean(process.env.SQUARE_LOCATION_ID),
     subscribers,
   });
 });

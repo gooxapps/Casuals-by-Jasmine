@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -17,9 +17,17 @@ export function CheckoutPage() {
   const { cart, storefront, customer, clearCart, showToast } = useStore();
   const settings = storefront.settings;
 
+  const squareReady = Boolean(
+    settings?.square_enabled && settings?.square_application_id && settings?.square_location_id
+  );
+
   const initialMethod =
-    searchParams.get('method') === 'whatsapp' ? 'whatsapp' : 'online';
-  const [checkoutMethod, setCheckoutMethod] = useState<'online' | 'whatsapp'>(initialMethod);
+    searchParams.get('method') === 'whatsapp'
+      ? 'whatsapp'
+      : squareReady
+      ? 'square'
+      : 'online';
+  const [checkoutMethod, setCheckoutMethod] = useState<'online' | 'whatsapp' | 'square'>(initialMethod);
 
   const [customerName, setCustomerName] = useState(customer?.full_name || '');
   const [customerEmail, setCustomerEmail] = useState(customer?.email || '');
@@ -34,6 +42,9 @@ export function CheckoutPage() {
 
   const [quote, setQuote] = useState<any>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const cardInstanceRef = useRef<any>(null);
+  const [cardMounted, setCardMounted] = useState(false);
 
   // WhatsApp Created Pending Order State
   const [whatsappResult, setWhatsappResult] = useState<{
@@ -51,6 +62,46 @@ export function CheckoutPage() {
       setCustomerPhone((prev) => prev || customer.phone);
     }
   }, [customer]);
+
+  useEffect(() => {
+    if (checkoutMethod !== 'square' || !squareReady) return;
+
+    const scriptId = 'square-web-payments-sdk';
+    const isProd = settings?.square_environment === 'production';
+    const scriptSrc = isProd
+      ? 'https://web.squarecdn.com/v1/square.js'
+      : 'https://sandbox.web.squarecdn.com/v1/square.js';
+
+    let existingScript = document.getElementById(scriptId) as HTMLScriptElement;
+    const initCard = async () => {
+      try {
+        if (!(window as any).Square || !settings?.square_application_id || !settings?.square_location_id) return;
+        const payments = (window as any).Square.payments(
+          settings.square_application_id,
+          settings.square_location_id
+        );
+        const card = await payments.card();
+        await card.attach('#card-container');
+        cardInstanceRef.current = card;
+        setCardMounted(true);
+      } catch (err) {
+        console.error('Square payments initialization error:', err);
+      }
+    };
+
+    if (!existingScript) {
+      const script = document.createElement('script');
+      script.id = scriptId;
+      script.src = scriptSrc;
+      script.async = true;
+      script.onload = () => {
+        initCard();
+      };
+      document.body.appendChild(script);
+    } else {
+      initCard();
+    }
+  }, [checkoutMethod, squareReady, settings]);
 
   useEffect(() => {
     if (cart.length === 0) return;
@@ -121,6 +172,29 @@ export function CheckoutPage() {
         setWhatsappResult(data);
         clearCart();
         showToast(`Order ${data.orderReference} saved! Send your message on WhatsApp.`, 'success');
+      } else if (checkoutMethod === 'square') {
+        if (!cardInstanceRef.current) {
+          showToast('Square payment card form is not ready yet.', 'error');
+          return;
+        }
+        const tokenResult = await cardInstanceRef.current.tokenize();
+        if (tokenResult.status !== 'OK') {
+          showToast(tokenResult.errors?.[0]?.message || 'Card tokenization failed', 'error');
+          return;
+        }
+        const sourceId = tokenResult.token;
+        const res = await fetch('/api/payments/square/charge', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...payload, sourceId }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showToast(data.error || 'Square payment failed', 'error');
+          return;
+        }
+        clearCart();
+        window.location.href = `/order-confirmation/${data.orderReference}`;
       } else {
         const res = await fetch('/api/payments/flutterwave/initialize', {
           method: 'POST',
@@ -135,7 +209,7 @@ export function CheckoutPage() {
         window.location.href = data.paymentLink;
       }
     } catch {
-      showToast('Network error while creating order.', 'error');
+      showToast('Network error while processing order.', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -417,6 +491,26 @@ export function CheckoutPage() {
             <h2 className="font-editorial text-xl font-bold">3. Checkout Option</h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {squareReady && (
+                <button
+                  type="button"
+                  onClick={() => setCheckoutMethod('square')}
+                  className={`p-4 rounded-xl border text-left transition-colors sm:col-span-2 ${
+                    checkoutMethod === 'square'
+                      ? 'border-[#D4145A] bg-[#FFF1F6]'
+                      : 'border-black/15 hover:border-[#D4145A]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 font-semibold text-sm text-[#111111]">
+                    <CreditCard className="w-4 h-4 text-[#D4145A]" />
+                    <span>Square Secure Card Checkout (CAD)</span>
+                  </div>
+                  <p className="text-xs text-neutral-600 mt-1">
+                    Pay securely with credit or debit card via Square Web Payments.
+                  </p>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => setCheckoutMethod('whatsapp')}
@@ -456,6 +550,18 @@ export function CheckoutPage() {
               </button>
             </div>
 
+            {checkoutMethod === 'square' && (
+              <div className="pt-3 space-y-2">
+                <label className="block text-xs font-semibold text-neutral-700">
+                  Credit Card Details (Square) *
+                </label>
+                <div id="card-container" className="p-3 rounded-xl border border-black/15 bg-white min-h-[100px]"></div>
+                <p className="text-[11px] text-neutral-500">
+                  Secured by Square Payments SDK ({settings?.square_environment || 'sandbox'} mode).
+                </p>
+              </div>
+            )}
+
             {checkoutMethod === 'online' && !flutterwaveReady && (
               <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-3 text-xs text-amber-900">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
@@ -467,7 +573,7 @@ export function CheckoutPage() {
                     Per CBJ payment compliance, live online checkout remains disabled until the
                     merchant account&apos;s CAD currency acceptance, country eligibility, and
                     server keys are verified in Admin &gt; Website Settings. Please choose{' '}
-                    <strong>Order via WhatsApp</strong> to complete your order now.
+                    <strong>Order via WhatsApp</strong> or <strong>Square</strong> to complete your order now.
                   </p>
                 </div>
               </div>

@@ -204,6 +204,10 @@ export interface WebsiteSettings {
   flutterwave_enabled: boolean;
   flutterwave_cad_verified: boolean;
   flutterwave_public_key: string;
+  square_enabled: boolean;
+  square_application_id: string;
+  square_location_id: string;
+  square_environment: string;
   seo_default_title: string;
   seo_default_description: string;
   seo_og_image: string;
@@ -244,7 +248,7 @@ export interface OrderRecord {
   total_cents: number;
   shipping_method_name: string;
   order_channel: 'online' | 'whatsapp';
-  payment_method: 'flutterwave' | 'whatsapp' | 'manual';
+  payment_method: 'square' | 'flutterwave' | 'whatsapp' | 'manual';
   payment_status: PaymentStatus;
   order_status: OrderStatus;
   internal_notes: string;
