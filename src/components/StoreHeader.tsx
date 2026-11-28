@@ -6,6 +6,7 @@ import {
   Menu,
   Search,
   ShoppingBag,
+  Truck,
   User,
   X,
 } from 'lucide-react';
@@ -20,7 +21,6 @@ export function StoreHeader() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [bannerDismissed, setBannerDismissed] = useState(false);
 
   const settings = storefront.settings;
   const rawLogoUrl = settings?.logo_url;
@@ -50,12 +50,46 @@ export function StoreHeader() {
           { id: '7', label: 'Contact', url: '/contact' },
         ];
 
-  const socialLinks = [
-    { name: 'Instagram', url: settings?.social_instagram },
-    { name: 'Facebook', url: settings?.social_facebook },
-    { name: 'TikTok', url: settings?.social_tiktok },
-    { name: 'YouTube', url: settings?.social_youtube },
-  ].filter((s) => Boolean(s.url));
+  const socialItems = [
+    {
+      name: 'Instagram',
+      url: settings?.social_instagram,
+      icon: (
+        <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-none stroke-current" strokeWidth="2">
+          <rect x="2" y="2" width="20" height="20" rx="5" />
+          <circle cx="12" cy="12" r="4" />
+          <circle cx="17.5" cy="6.5" r="1" className="fill-current stroke-none" />
+        </svg>
+      ),
+    },
+    {
+      name: 'Facebook',
+      url: settings?.social_facebook,
+      icon: (
+        <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current">
+          <path d="M13.5 21v-7.5H16l.5-3h-3V8.8c0-.9.3-1.5 1.6-1.5h1.5V4.6c-.3 0-1.2-.1-2.3-.1-2.3 0-3.8 1.4-3.8 4v2H8v3h2.5V21h3z" />
+        </svg>
+      ),
+    },
+    {
+      name: 'TikTok',
+      url: settings?.social_tiktok,
+      icon: (
+        <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current">
+          <path d="M16.6 5.8A4.2 4.2 0 0 0 19.5 7v2.7a6.8 6.8 0 0 1-3-.8v5.4a5.2 5.2 0 1 1-4.5-5.1v2.7a2.5 2.5 0 1 0 1.8 2.4V3h2.7c0 1 .1 2 .1 2.8z" />
+        </svg>
+      ),
+    },
+    {
+      name: 'YouTube',
+      url: settings?.social_youtube,
+      icon: (
+        <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current">
+          <path d="M21.6 7.2a2.7 2.7 0 0 0-1.9-1.9C18 4.8 12 4.8 12 4.8s-6 0-7.7.5A2.7 2.7 0 0 0 2.4 7.2 28.4 28.4 0 0 0 2 12a28.4 28.4 0 0 0 .4 4.8 2.7 2.7 0 0 0 1.9 1.9c1.7.5 7.7.5 7.7.5s6 0 7.7-.5a2.7 2.7 0 0 0 1.9-1.9A28.4 28.4 0 0 0 22 12a28.4 28.4 0 0 0-.4-4.8zM10 15V9l5.2 3-5.2 3z" />
+        </svg>
+      ),
+    },
+  ];
 
   const isAnnouncementScheduled = (() => {
     if (settings?.announcement_enabled === false) return false;
@@ -72,58 +106,85 @@ export function StoreHeader() {
   })();
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-black/8">
-      {/* Editable Announcement Bar */}
-      {isAnnouncementScheduled && !bannerDismissed && (
+    <header className="sticky top-0 z-40 bg-white border-b border-black/8 shadow-[0_1px_12px_rgba(0,0,0,0.04)]">
+      {/* Top Announcement Bar */}
+      {isAnnouncementScheduled && (
         <div
-          className="text-[11px] sm:text-xs px-4 py-1.5 sm:py-2 flex items-center justify-between gap-4"
+          className="text-[11px] sm:text-xs px-4 sm:px-6 lg:px-8 h-8 sm:h-9 flex items-center"
           style={{
             backgroundColor: settings?.announcement_bg || '#D4145A',
             color: settings?.announcement_text_color || '#FFFFFF',
           }}
         >
-          <div className="hidden sm:flex items-center gap-3 min-w-[80px]" />
-          <div className="flex-1 text-center font-medium truncate">
-            {settings?.announcement_link ? (
-              <Link to={settings.announcement_link} className="hover:underline">
-                {settings?.announcement_text ||
-                  'Free Shipping Across Canada & USA | Elegant African Fashion. Timeless Style.'}
-              </Link>
-            ) : (
-              <span>
-                {settings?.announcement_text ||
-                  'Free Shipping Across Canada & USA | Elegant African Fashion. Timeless Style.'}
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-3 shrink-0">
-            {socialLinks.map((s) => (
-              <a
-                key={s.name}
-                href={s.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hidden md:inline text-[11px] opacity-90 hover:opacity-100 underline-offset-2 hover:underline"
-              >
-                {s.name}
-              </a>
-            ))}
-            <button
-              type="button"
-              onClick={() => setBannerDismissed(true)}
-              aria-label="Dismiss announcement"
-              className="opacity-80 hover:opacity-100 p-0.5"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
+          <div className="max-w-[1380px] w-full mx-auto flex items-center justify-between gap-4">
+            <div className="hidden md:block w-24 shrink-0" />
+            <div className="flex-1 flex items-center justify-center gap-2 font-medium truncate">
+              <Truck className="w-3.5 h-3.5 shrink-0" />
+              {settings?.announcement_link ? (
+                <Link to={settings.announcement_link} className="hover:underline truncate text-[11px] sm:text-xs">
+                  <span className="sm:hidden">
+                    {(
+                      settings?.announcement_text ||
+                      'Free Shipping Across Canada & USA  |  Elegant African Fashion. Timeless Style.'
+                    )
+                      .split('|')[0]
+                      .trim()}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {settings?.announcement_text ||
+                      'Free Shipping Across Canada & USA  |  Elegant African Fashion. Timeless Style.'}
+                  </span>
+                </Link>
+              ) : (
+                <span className="truncate text-[11px] sm:text-xs">
+                  <span className="sm:hidden">
+                    {(
+                      settings?.announcement_text ||
+                      'Free Shipping Across Canada & USA  |  Elegant African Fashion. Timeless Style.'
+                    )
+                      .split('|')[0]
+                      .trim()}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {settings?.announcement_text ||
+                      'Free Shipping Across Canada & USA  |  Elegant African Fashion. Timeless Style.'}
+                  </span>
+                </span>
+              )}
+            </div>
+            <div className="hidden md:flex items-center justify-end gap-3 w-24 shrink-0">
+              {socialItems.map((s) =>
+                s.url ? (
+                  <a
+                    key={s.name}
+                    href={s.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={s.name}
+                    className="opacity-90 hover:opacity-100 transition-opacity"
+                  >
+                    {s.icon}
+                  </a>
+                ) : (
+                  <Link
+                    key={s.name}
+                    to="/contact"
+                    aria-label={s.name}
+                    className="opacity-90 hover:opacity-100 transition-opacity"
+                  >
+                    {s.icon}
+                  </Link>
+                )
+              )}
+            </div>
           </div>
         </div>
       )}
 
       {/* Main Header */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 lg:h-18 flex items-center justify-between gap-4">
-        {/* Left: Mobile Menu Button + Official CBJ Logo */}
-        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+      <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 h-14 lg:h-[72px] flex items-center justify-between gap-4">
+        {/* Left: Mobile Menu Button + Official CBJ Logo Lockup */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <button
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
@@ -133,7 +194,7 @@ export function StoreHeader() {
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
 
-          <Link to="/" className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <Link to="/" className="flex items-center gap-2.5 shrink-0">
             <SafeImage
               src={logoUrl}
               alt="Casuals by Jasmine (CBJ) Logo"
@@ -142,9 +203,14 @@ export function StoreHeader() {
               fetchPriority="high"
               className="w-9 h-9 lg:w-12 lg:h-12 rounded-full object-contain border border-black/10 bg-white"
             />
-            <span className="font-editorial text-base sm:text-lg lg:text-xl font-semibold tracking-tight text-[#111111] whitespace-nowrap">
-              {settings?.store_name || 'Casuals by Jasmine'}
-            </span>
+            <div className="leading-none">
+              <div className="font-editorial text-lg lg:text-[22px] font-bold tracking-tight text-[#111111]">
+                <span className="text-[#D4145A]">C</span>B<span className="text-[#D4145A]">J</span>
+              </div>
+              <div className="font-editorial italic text-[11px] lg:text-xs text-[#111111]/80 whitespace-nowrap">
+                {settings?.store_name || 'Casuals by Jasmine'}
+              </div>
+            </div>
           </Link>
         </div>
 

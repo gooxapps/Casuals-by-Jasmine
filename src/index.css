@@ -2,6 +2,7 @@
 
 @theme {
   --font-serif: "Playfair Display", Georgia, serif;
+  --font-script: "Caveat", "Playfair Display", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   --color-cbj-pink: #D4145A;
@@ -22,6 +23,10 @@
   h1, h2, .font-editorial {
     font-family: var(--font-serif);
     text-wrap: balance;
+  }
+
+  .font-script {
+    font-family: var(--font-script);
   }
 
   .tabular-nums {

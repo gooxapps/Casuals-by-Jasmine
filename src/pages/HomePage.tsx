@@ -5,7 +5,6 @@ import {
   Calendar,
   CheckCircle2,
   Gem,
-  Gift,
   MapPin,
   ShieldCheck,
   Sparkles,
@@ -53,16 +52,27 @@ export function HomePage() {
     }
   };
 
-  const renderBenefitIcon = (iconName: string) => {
+  const renderBenefitIcon = (iconName: string, title?: string) => {
+    if (iconName === 'sparkles' || title?.toLowerCase().includes('fashion')) {
+      return (
+        <svg viewBox="0 0 32 32" className="w-8 h-8 text-[#D4145A] shrink-0" fill="none">
+          <path
+            d="M12.5 5.5c.8 1.4 2 2 3.5 2s2.7-.6 3.5-2l2 1.2-1.8 4.8L24.5 25a1.5 1.5 0 0 1-1.4 2H8.9a1.5 1.5 0 0 1-1.4-2l4.8-13.5-1.8-4.8 2-1.2Z"
+            fill="currentColor"
+          />
+          <path d="M12 11.5h8" stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round" />
+        </svg>
+      );
+    }
     switch (iconName) {
       case 'gem':
-        return <Gem className="w-7 h-7 text-[#D4145A]" />;
+        return <Gem className="w-7 h-7 text-[#D4145A] shrink-0" strokeWidth={1.75} />;
       case 'truck':
-        return <Truck className="w-7 h-7 text-[#D4145A]" />;
+        return <Truck className="w-7 h-7 text-[#D4145A] shrink-0" strokeWidth={1.75} />;
       case 'shield':
-        return <ShieldCheck className="w-7 h-7 text-[#D4145A]" />;
+        return <ShieldCheck className="w-7 h-7 text-[#D4145A] shrink-0" strokeWidth={1.75} />;
       default:
-        return <Sparkles className="w-7 h-7 text-[#D4145A]" />;
+        return <Sparkles className="w-7 h-7 text-[#D4145A] shrink-0" strokeWidth={1.75} />;
     }
   };
 
@@ -76,96 +86,137 @@ export function HomePage() {
         return (
           <section
             key={sec.id}
-            className="relative overflow-hidden bg-gradient-to-br from-[#FFF1F6] via-[#FFF6F9] to-white border-b border-black/6"
+            className="relative overflow-hidden bg-[#FCECF3] border-b border-black/6"
           >
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-                <div className="lg:col-span-5 space-y-5 z-10">
-                  <p className="font-editorial italic text-xl sm:text-2xl text-[#111111]/85">
-                    {cfg.eyebrow || 'Welcome to'}
-                  </p>
-                  <h1 className="font-editorial text-4xl sm:text-5xl lg:text-[52px] font-bold leading-[1.1] tracking-tight text-[#111111]">
-                    {cfg.headingPrefix || 'Casuals by'}{' '}
-                    <span className="text-[#D4145A]">{cfg.headingAccent || 'Jasmine'}</span>
-                  </h1>
-                  <p className="font-editorial italic text-lg sm:text-xl font-semibold text-[#111111]">
-                    {cfg.tagline || 'Elegance. Confidence. Comfort.'}
-                  </p>
-                  <p className="text-base text-neutral-700 leading-relaxed max-w-md">
-                    {cfg.description ||
-                      'Stylish and versatile African-inspired outfits, from boubous to Ankara and more.'}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-3 pt-2">
-                    <Link
-                      to={cfg.primaryCtaUrl || '/shop'}
-                      className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#D4145A] hover:bg-[#B0104A] text-white text-sm font-semibold shadow-sm transition-colors whitespace-nowrap"
-                    >
-                      <span>{cfg.primaryCtaText || 'Shop the Collection'}</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </Link>
-                    {cfg.secondaryCtaText && (
-                      <Link
-                        to={cfg.secondaryCtaUrl || '/collections'}
-                        className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full border border-[#111111]/20 hover:border-[#D4145A] text-[#111111] hover:text-[#D4145A] text-sm font-semibold transition-colors whitespace-nowrap bg-white/80"
-                      >
-                        {cfg.secondaryCtaText}
-                      </Link>
-                    )}
-                  </div>
-                </div>
+            {/* Desktop Center-Right Editorial Hero Image (leaves clean blush space on left & far-right) */}
+            <div className="hidden lg:block absolute inset-y-0 left-[25%] right-[13%] pointer-events-none overflow-hidden z-[5]">
+              <SafeImage
+                src={cfg.desktopImage || '/src/assets/images/cbj_hero_editorial_1795807455832.jpg'}
+                alt="Casuals by Jasmine African-Inspired Fashion Collection"
+                loading="eager"
+                decoding="sync"
+                fetchPriority="high"
+                className={`w-full h-[124%] -mt-[2%] object-cover ${cfg.imagePosition || 'object-[84%_6%]'}`}
+              />
+              {/* Seamless blush-pink fades only along empty outer edges so models stay rich and crisp */}
+              <div className="absolute inset-0 bg-gradient-to-r from-[#FCECF3] via-[#FCECF3]/45 via-15% to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-l from-[#FCECF3] via-[#FCECF3]/45 via-8% to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-[#FCECF3]/50 to-transparent" />
+            </div>
 
-                <div className="lg:col-span-7 relative">
-                  <div className="relative rounded-2xl overflow-hidden shadow-lg border border-black/8 aspect-[16/10] bg-[#FFF1F6]">
-                    <SafeImage
-                      src={cfg.desktopImage || '/src/assets/images/cbj_hero_editorial_1795807455832.jpg'}
-                      alt="Casuals by Jasmine African-Inspired Fashion Collection"
-                      loading="eager"
-                      decoding="sync"
-                      fetchPriority="high"
-                      className={`w-full h-full object-cover ${cfg.imagePosition || 'object-top'} hidden sm:block`}
-                    />
-                    <SafeImage
-                      src={
-                        cfg.mobileImage ||
-                        cfg.desktopImage ||
-                        '/src/assets/images/cbj_hero_editorial_1795807455832.jpg'
-                      }
-                      alt="Casuals by Jasmine African-Inspired Fashion Collection"
-                      loading="eager"
-                      decoding="sync"
-                      fetchPriority="high"
-                      className={`w-full h-full object-cover ${cfg.imagePosition || 'object-top'} sm:hidden`}
-                    />
-                    {cfg.accentScriptText && (
-                      <div className="hidden md:block absolute bottom-5 left-5 bg-white/90 backdrop-blur-sm px-4 py-2 rounded-lg border border-black/8 shadow-sm">
-                        <span className="font-editorial italic text-sm font-semibold text-[#111111]">
-                          {cfg.accentScriptText}
-                        </span>
-                      </div>
-                    )}
-                  </div>
+            {/* Subtle Organic White-Pink Background Wave Ribbon */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 1440 420"
+              preserveAspectRatio="none"
+              className="hidden lg:block absolute inset-0 w-full h-full pointer-events-none z-[1] opacity-65"
+            >
+              <path
+                d="M0,120 C260,30 420,260 720,160 C980,75 1180,220 1440,80 L1440,0 L0,0 Z"
+                fill="#FFFFFF"
+                fillOpacity="0.45"
+              />
+            </svg>
+
+            {/* Bottom-Right Sweeping Magenta Corner Curve */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 260 150"
+              className="hidden lg:block absolute bottom-0 right-0 w-52 xl:w-64 h-auto pointer-events-none z-20"
+            >
+              <path d="M40,150 C130,130 205,75 260,0 L260,150 Z" fill="#D4145A" />
+            </svg>
+
+            <div className="relative z-20 max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-0 lg:py-0 lg:h-[395px] xl:h-[420px] flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              {/* Left Hero Editorial Copy */}
+              <div className="max-w-[440px] space-y-3 lg:space-y-3.5">
+                <p className="font-script text-[26px] sm:text-[30px] text-[#111111] leading-none">
+                  {cfg.eyebrow || 'Welcome to'}
+                </p>
+                <h1 className="font-editorial text-4xl sm:text-[46px] xl:text-[52px] font-bold leading-[1.04] tracking-tight text-[#111111] whitespace-nowrap">
+                  {cfg.headingPrefix || 'Casuals by'}{' '}
+                  <span className="text-[#D4145A]">{cfg.headingAccent || 'Jasmine'}</span>
+                </h1>
+                <p className="font-editorial italic text-lg sm:text-[21px] font-bold text-[#111111] leading-snug">
+                  {cfg.tagline || 'Elegance. Confidence. Comfort.'}
+                </p>
+                <p className="text-sm sm:text-[15px] text-[#111111]/85 leading-snug max-w-[340px]">
+                  {cfg.description ||
+                    'Stylish and versatile African-inspired outfits, from boubous to Ankara and more.'}
+                </p>
+                <div className="pt-2">
+                  <Link
+                    to={cfg.primaryCtaUrl || '/shop'}
+                    className="inline-flex items-center gap-2.5 px-7 py-3 rounded-full bg-[#D4145A] hover:bg-[#B0104A] text-white text-sm font-semibold shadow-sm transition-colors whitespace-nowrap"
+                  >
+                    <span>{cfg.primaryCtaText || 'Shop the Collection'}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
                 </div>
               </div>
+
+              {/* Mobile Seamless Hero Image */}
+              <div className="lg:hidden -mx-4 sm:-mx-6 mt-2 relative aspect-[16/10] overflow-hidden">
+                <SafeImage
+                  src={
+                    cfg.mobileImage ||
+                    cfg.desktopImage ||
+                    '/src/assets/images/cbj_hero_editorial_1795807455832.jpg'
+                  }
+                  alt="Casuals by Jasmine African-Inspired Fashion Collection"
+                  loading="eager"
+                  decoding="sync"
+                  fetchPriority="high"
+                  className={`w-full h-full object-cover ${cfg.imagePosition || 'object-[78%_top]'}`}
+                />
+                <div className="absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-[#FCECF3] to-transparent" />
+              </div>
+
+              {/* Far-Right Decorative Stacked Script Text */}
+              {cfg.accentScriptText && (
+                <div className="hidden lg:flex flex-col items-center justify-center pr-1 xl:pr-4 -mt-4 select-none pointer-events-none shrink-0">
+                  <div className="font-script font-bold text-[30px] xl:text-[35px] leading-[1.02] text-[#111111] -rotate-6 text-center">
+                    <span className="block">African</span>
+                    <span className="block">Fashion</span>
+                    <span className="block">Redefined</span>
+                  </div>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 180 22"
+                    className="w-36 xl:w-44 h-auto -mt-0.5 -rotate-3"
+                  >
+                    <path
+                      d="M6,16 C55,6 125,4 174,10"
+                      stroke="#D4145A"
+                      strokeWidth="5"
+                      strokeLinecap="round"
+                      fill="none"
+                    />
+                  </svg>
+                </div>
+              )}
             </div>
           </section>
         );
 
       case 'benefits':
         return (
-          <section key={sec.id} className="bg-white border-b border-black/8">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <section key={sec.id} className="bg-white border-b border-black/10">
+            <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-y-4 lg:gap-y-0 lg:divide-x lg:divide-black/12">
                 {(cfg.items || []).map((item: any, idx: number) => (
                   <div
                     key={idx}
-                    className="flex items-center gap-4 px-4 py-3 rounded-xl bg-[#FFF1F6]/45 border border-[#D4145A]/10"
+                    className="flex items-center lg:justify-center gap-3.5 px-2 lg:px-5 py-1"
                   >
-                    <div className="w-12 h-12 rounded-full bg-white flex items-center justify-center shrink-0 shadow-xs">
-                      {renderBenefitIcon(item.icon)}
-                    </div>
+                    {renderBenefitIcon(item.icon, item.title)}
                     <div>
-                      <h3 className="text-sm font-bold text-[#111111]">{item.title}</h3>
-                      <p className="text-xs text-neutral-600 mt-0.5">{item.subtitle}</p>
+                      <h3 className="text-[13px] sm:text-sm font-bold text-[#111111] leading-tight">
+                        {item.title}
+                      </h3>
+                      <p className="text-xs text-neutral-600 leading-tight mt-0.5">
+                        {item.subtitle}
+                      </p>
                     </div>
                   </div>
                 ))}
@@ -176,66 +227,91 @@ export function HomePage() {
 
       case 'collections':
         return (
-          <section key={sec.id} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-              <div>
-                <h2 className="font-editorial text-3xl sm:text-4xl font-bold text-[#111111]">
-                  {cfg.headingPrefix || 'Our'}{' '}
-                  <span className="text-[#D4145A]">{cfg.headingAccent || 'Collections'}</span>
-                </h2>
-                <p className="text-sm text-neutral-600 mt-1.5">
-                  {cfg.subtitle || 'Discover our latest styles and timeless classics'}
-                </p>
-              </div>
-              <Link
-                to="/collections"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#D4145A] hover:bg-[#B0104A] text-white text-xs font-semibold transition-colors self-start sm:self-auto whitespace-nowrap"
-              >
-                <span>View All Collections</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-              {storefront.collections.slice(0, 5).map((col) => (
-                <Link
-                  key={col.id}
-                  to={`/collections/${col.slug}`}
-                  className="group relative rounded-xl overflow-hidden aspect-[3/4] bg-[#F8F8F8] border border-black/8"
-                >
-                  <SafeImage
-                    src={col.image_url}
-                    alt={col.name}
-                    fallbackTitle={col.name}
-                    className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/45 to-transparent p-3.5 pt-10">
-                    <h3 className="text-sm font-semibold text-white text-center">{col.name}</h3>
-                  </div>
-                </Link>
-              ))}
-
-              {/* Join Our Gift Collection Promotional Card */}
-              <Link
-                to={cfg.giftCardUrl || '/shop?gift=true'}
-                className="col-span-2 md:col-span-1 relative rounded-xl overflow-hidden bg-gradient-to-br from-[#FFF1F6] via-[#FDE6EF] to-white border border-[#D4145A]/20 p-5 flex flex-col justify-between min-h-[220px] group"
-              >
+          <section
+            key={sec.id}
+            className="bg-gradient-to-b from-white via-[#FFF8FB] to-white py-8 lg:py-10"
+          >
+            <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
                 <div>
-                  <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center mb-3 shadow-xs">
-                    <Gift className="w-5 h-5 text-[#D4145A]" />
-                  </div>
-                  <h3 className="font-editorial text-xl font-bold text-[#111111] leading-snug">
-                    {cfg.giftCardTitle || 'Join Our Gift Collection'}
-                  </h3>
-                  <p className="text-xs text-neutral-600 mt-1.5">
-                    {cfg.giftCardSubtitle || 'Perfect for every occasion'}
+                  <h2 className="font-editorial text-3xl sm:text-[34px] font-bold leading-none text-[#111111]">
+                    {cfg.headingPrefix || 'Our'}{' '}
+                    <span className="text-[#D4145A]">{cfg.headingAccent || 'Collections'}</span>
+                  </h2>
+                  <p className="text-sm text-neutral-700 mt-1.5">
+                    {cfg.subtitle || 'Discover our latest styles and timeless classics'}
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#D4145A] group-hover:bg-[#B0104A] text-white text-xs font-semibold self-start transition-colors mt-4">
-                  <span>{cfg.giftCardCta || 'Shop Gifts'}</span>
+                <Link
+                  to="/collections"
+                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#D4145A] hover:bg-[#B0104A] text-white text-xs font-semibold transition-colors self-start sm:self-auto whitespace-nowrap shadow-xs"
+                >
+                  <span>View All Collections</span>
                   <ArrowRight className="w-3.5 h-3.5" />
-                </span>
-              </Link>
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-[repeat(5,minmax(0,1fr))_1.85fr] gap-3.5">
+                {storefront.collections.slice(0, 5).map((col) => (
+                  <Link
+                    key={col.id}
+                    to={`/collections/${col.slug}`}
+                    className="group relative rounded-xl overflow-hidden aspect-[4/4.1] bg-[#F8F8F8] border border-black/8 shadow-xs"
+                  >
+                    <SafeImage
+                      src={col.image_url}
+                      alt={col.name}
+                      fallbackTitle={col.name}
+                      className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-x-0 bottom-0 bg-[#1B1615]/85 py-2 px-2">
+                      <h3 className="text-[13px] font-medium text-white text-center truncate">
+                        {col.name}
+                      </h3>
+                    </div>
+                  </Link>
+                ))}
+
+                {/* Wide Gift Collection Promotional Card matching reference */}
+                <Link
+                  to={cfg.giftCardUrl || '/shop?gift=true'}
+                  className="col-span-2 sm:col-span-3 lg:col-span-1 relative rounded-xl overflow-hidden bg-gradient-to-br from-[#FBE5EF] via-[#FFF4F8] to-[#FFFFFF] border border-[#D4145A]/15 shadow-xs p-5 flex items-center justify-between gap-3 group min-h-[190px]"
+                >
+                  <div className="relative z-10 flex flex-col justify-between h-full max-w-[62%]">
+                    <div>
+                      <div className="font-editorial italic text-lg sm:text-[19px] font-semibold text-[#111111] leading-tight">
+                        Join Our
+                      </div>
+                      <h3 className="font-editorial italic text-xl sm:text-[22px] font-bold text-[#D4145A] leading-tight">
+                        Gift Collection
+                      </h3>
+                      <p className="text-xs text-neutral-700 mt-2">
+                        {cfg.giftCardSubtitle || 'Perfect for every occasion'}
+                      </p>
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#D4145A] group-hover:bg-[#B0104A] text-white text-xs font-semibold self-start transition-colors mt-4 whitespace-nowrap">
+                      <span>{cfg.giftCardCta || 'Shop Gifts'}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+
+                  {/* Decorative Pink-Ribbon Gift Box Graphic */}
+                  <div className="relative z-10 shrink-0 w-28 sm:w-32 lg:w-28 xl:w-32 flex items-center justify-center">
+                    <svg viewBox="0 0 130 126" className="w-full h-auto drop-shadow-md" aria-hidden="true">
+                      <ellipse cx="65" cy="112" rx="44" ry="7" fill="#D4145A" fillOpacity="0.12" />
+                      <rect x="24" y="48" width="82" height="58" rx="6" fill="#FFFFFF" stroke="#F1C7D9" strokeWidth="2" />
+                      <rect x="18" y="34" width="94" height="17" rx="4" fill="#FFF7FA" stroke="#F1C7D9" strokeWidth="2" />
+                      <rect x="57" y="34" width="16" height="72" fill="#D4145A" />
+                      <rect x="24" y="66" width="82" height="11" fill="#D4145A" opacity="0.92" />
+                      <path d="M65 34 C47 10, 22 18, 36 34 Z" fill="#D4145A" />
+                      <path d="M65 34 C83 10, 108 18, 94 34 Z" fill="#B0104A" />
+                      <circle cx="65" cy="34" r="6" fill="#FF4D8D" />
+                      <circle cx="22" cy="108" r="6" fill="#F6B8D0" />
+                      <circle cx="34" cy="111" r="5" fill="#FCE1EC" stroke="#E89AB9" strokeWidth="1" />
+                    </svg>
+                  </div>
+                </Link>
+              </div>
             </div>
           </section>
         );
