@@ -1,0 +1,6 @@
+{
+  "name": "Casuals by Jasmine (CBJ)",
+  "description": "Canadian-based African-inspired ready-to-wear fashion boutique. Elegance. Confidence. Comfort.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

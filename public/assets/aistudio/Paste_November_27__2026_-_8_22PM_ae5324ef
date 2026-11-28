@@ -1,0 +1,1345 @@
+# MASTER DEVELOPMENT PROMPT — CASUALS BY JASMINE (CBJ)
+## Premium African Fashion E-commerce Website + Functional Admin Dashboard
+
+Act as a senior full-stack developer, UI/UX designer, e-commerce architect, database engineer, and security specialist.
+
+Your task is to build a complete, professional, production-ready e-commerce website for **Casuals by Jasmine (CBJ)**, a Canadian-based African-inspired ready-to-wear fashion brand established in 2020.
+
+This must be a real, fully functional e-commerce application, not a static design, landing-page mockup, or prototype.
+
+The project must include:
+1. A premium customer-facing fashion storefront.
+2. Complete product browsing and shopping functionality.
+3. Customer accounts and order management.
+4. Online checkout and WhatsApp ordering.
+5. A secure, fully functional admin dashboard.
+6. Real database integration.
+7. Responsive mobile, tablet, and desktop layouts.
+
+---
+
+# 1. BRAND IDENTITY
+
+**Business name:** Casuals by Jasmine  
+**Short name:** CBJ  
+**Established:** 2020  
+**Business location:** Canada  
+**Target markets:** Canada and the United States  
+**Currency:** CAD (Canadian Dollars)
+
+**Brand positioning:**
+Casuals by Jasmine offers elegant, comfortable, affordable-luxury African-inspired fashion for women who want to look confident, stylish, and sophisticated.
+
+**Brand vision:**
+To make African fashion accessible across North America, with a Jasmine outfit in every closet.
+
+**Brand values:**
+- Elegance
+- Confidence
+- Comfort
+- Quality
+- Affordability
+- African-inspired creativity
+
+**Official brand colours:**
+- Pink: #D4145A
+- Black: #111111
+- White: #FFFFFF
+- Soft pink backgrounds: #FFF1F6
+- Light grey: #F8F8F8
+
+Use the supplied official CBJ logo. Do not redesign, distort, or replace it with an invented logo. Ensure the logo is displayed correctly in the header, footer, checkout, customer account, and admin dashboard.
+
+**Brand tagline:**
+Elegance. Confidence. Comfort.
+
+---
+
+# 2. DESIGN DIRECTION — FOLLOW THE APPROVED UI REFERENCE
+
+Use the previously generated CBJ homepage design image as the primary visual reference.
+
+Create a premium African fashion shopping experience with the appearance of a professionally designed fashion boutique.
+
+The design should feel:
+- Modern
+- Feminine
+- Sophisticated
+- Elegant
+- Premium
+- Welcoming
+- Fashion-forward
+- Easy to navigate
+
+### Design rules
+
+1. Use white as the primary background.
+2. Use pink for important buttons, active navigation, highlights, badges, and promotional elements.
+3. Use black for headings and important text.
+4. Use sophisticated editorial typography.
+5. Use generous white space.
+6. Use beautiful fashion photography featuring African-inspired outfits.
+7. Use consistent image proportions for product cards.
+8. Use subtle shadows and rounded corners where appropriate.
+9. Avoid excessive gradients, unnecessary animations, and clutter.
+10. Do not use generic technology-business templates.
+
+Use a combination of elegant serif headings and clean sans-serif body typography.
+
+### Animation
+
+Implement subtle, premium animations:
+- Smooth fade-in effects.
+- Slide-in section transitions.
+- Gentle hover effects on product cards.
+- Smooth image transitions.
+- Animated shopping cart feedback.
+- Smooth mobile navigation.
+- Subtle button interactions.
+
+Animations must remain lightweight and must not slow down the website.
+
+---
+
+# 3. CUSTOMER-FACING WEBSITE
+
+Build the following public pages and sections.
+
+## A. Announcement bar
+
+At the top of the website, display an editable promotional announcement.
+
+Example:
+
+"Free Shipping Across Canada & USA | Elegant African Fashion. Timeless Style."
+
+The admin must be able to:
+- Edit the announcement.
+- Enable or disable it.
+- Change its background and text colour.
+- Add promotional links.
+- Schedule promotional messages if supported by the existing architecture.
+
+## B. Header and navigation
+
+Create a premium responsive navigation bar.
+
+Include:
+- CBJ official logo.
+- Home.
+- Collections.
+- Gift Collection.
+- About Us.
+- Events.
+- Reviews.
+- Contact.
+- Search icon.
+- Customer account icon.
+- Wishlist icon.
+- Shopping bag/cart icon.
+
+The Collections menu should open a dropdown with:
+- Boubous
+- Two-Piece Sets
+- Ankara Dresses
+- Adire
+- Aso Oke
+- Occasion Wear
+- New Arrivals
+- Best Sellers
+
+Display cart and wishlist counts dynamically.
+
+On mobile, use a clean hamburger menu and mobile-friendly navigation.
+
+## C. Homepage hero section
+
+Create a visually striking fashion editorial hero.
+
+Main heading:
+
+"Welcome to Casuals by Jasmine"
+
+Supporting headline:
+
+"Elegance. Confidence. Comfort."
+
+Description:
+
+"Stylish and versatile African-inspired outfits, from boubous to Ankara and more."
+
+Primary CTA:
+
+"Shop the Collection"
+
+Secondary CTA:
+
+"Explore Our Collections"
+
+Use high-quality African fashion imagery showing stylish women wearing beautiful African-inspired outfits.
+
+The hero must be editable from the admin dashboard:
+- Heading.
+- Description.
+- Background image.
+- Mobile image.
+- CTA text.
+- CTA destination.
+- Visibility.
+- Image positioning.
+
+Do not hardcode the homepage hero content.
+
+## D. Shopping benefits section
+
+Create four attractive benefit blocks:
+
+1. Premium African Fashion — Elegance in Every Stitch.
+2. Affordable Luxury — Style Within Reach.
+3. Fast Shipping — Canada & USA.
+4. Secure Payments — Shop with Confidence.
+
+These should be editable from the admin dashboard.
+
+## E. Our Collections
+
+Display beautiful image-based collection cards.
+
+Collections:
+- Boubous.
+- Two-Piece Sets.
+- Ankara Dresses.
+- Adire.
+- Aso Oke.
+- Occasion Wear.
+
+Each card should have:
+- Collection image.
+- Collection name.
+- Short description where appropriate.
+- Shop Collection link.
+
+Include a "View All Collections" CTA.
+
+Collection images and their order must be manageable from the admin dashboard.
+
+## F. New Arrivals
+
+Display the latest published products automatically.
+
+Each product card should show:
+- Product image.
+- Product name.
+- Price in CAD.
+- Available colours or variants where appropriate.
+- Sale badge when applicable.
+- Availability status.
+- Wishlist button.
+- Quick View.
+- Add to Cart.
+
+Only display real products published in the database.
+
+If no products exist, display a professionally designed empty state instead of invented products.
+
+## G. Best Sellers
+
+Display products using actual sales data.
+
+Do not invent best-selling products or sales figures.
+
+If sales history is not available, allow the admin to manually feature products as best sellers.
+
+## H. Gift Collection
+
+Create a beautiful promotional section titled:
+
+"Join Our Gift Collection"
+
+Supporting text:
+
+"Perfect for every occasion."
+
+Allow visitors to explore gift-related fashion products and curated collections.
+
+Gift cards may appear as a future premium feature, but do not implement gift-card purchasing unless explicitly activated as a paid feature.
+
+## I. Brand story section
+
+Create an elegant About CBJ preview.
+
+Explain the brand's commitment to African-inspired fashion, elegance, comfort, confidence, and accessible style.
+
+Do not invent the founder's name, personal biography, awards, or business history beyond the supplied information.
+
+Include a "Discover Our Story" button.
+
+## J. Customer reviews
+
+Create a review section connected to the database.
+
+Requirements:
+- Customers can submit reviews for products.
+- Admin can approve, reject, or hide reviews.
+- Display only approved reviews.
+- Verified-purchase labels must only appear when supported by actual order records.
+- Never generate fake testimonials, customer names, or ratings.
+
+If no reviews exist, show an attractive review empty state.
+
+## K. Events
+
+Create an events section for:
+- Fashion showcases.
+- Pop-up sales.
+- New collection launches.
+- Special promotions.
+- Brand events.
+
+Events must be managed from the admin dashboard.
+
+Each event may include:
+- Event name.
+- Description.
+- Date.
+- Location.
+- Cover image.
+- Registration or information link.
+- Publication status.
+
+Do not invent real upcoming events.
+
+## L. Social media and Instagram gallery
+
+Create a stylish social media section.
+
+Allow the admin to configure:
+- Instagram URL.
+- Facebook URL.
+- TikTok URL.
+- YouTube URL.
+- Other social links.
+
+Support manually uploaded gallery images.
+
+Do not pretend a live Instagram API connection exists unless it has actually been configured and authenticated.
+
+## M. Newsletter
+
+Create a newsletter subscription form.
+
+Collect email addresses with appropriate consent.
+
+Validate email addresses and prevent duplicate subscriptions.
+
+Store subscriptions securely in the database.
+
+Do not activate marketing email automation yet. Email marketing is a locked premium feature.
+
+## N. Footer
+
+Create a premium multi-column footer containing:
+- CBJ logo.
+- Short brand description.
+- Quick navigation.
+- Shop categories.
+- Customer support links.
+- Shipping information.
+- Returns information.
+- Privacy Policy.
+- Terms and Conditions.
+- Contact information.
+- Social media links.
+
+WhatsApp contact details must be editable through the admin dashboard.
+
+At the very bottom, include this subtle developer credit:
+
+"Developed by Emmanuel Kenny | StaySafelite"
+
+Use small, discreet typography.
+
+---
+
+# 4. SHOP AND COLLECTION PAGES
+
+Build a complete product catalogue.
+
+Customers should be able to:
+
+- Browse all products.
+- Browse individual collections.
+- Search by product name.
+- Filter by price.
+- Filter by size.
+- Filter by colour.
+- Filter by availability.
+- Sort by newest.
+- Sort by price.
+- Sort by popularity where real data exists.
+- Load more products or use pagination.
+
+Every product must be retrieved from the real database.
+
+### Product card design
+
+Each product card should contain:
+- Product image.
+- Product name.
+- Price in CAD.
+- Original price when discounted.
+- Sale percentage when applicable.
+- Available stock indicator.
+- Wishlist control.
+- Quick-view option.
+- Add-to-cart button.
+
+Make product cards visually consistent and responsive.
+
+---
+
+# 5. PRODUCT DETAILS PAGE
+
+Every product should have its own detail page.
+
+Include:
+
+1. Product image gallery.
+2. Main product image.
+3. Additional product images.
+4. Product name.
+5. Product description.
+6. Price in CAD.
+7. Discounted price where applicable.
+8. Available sizes.
+9. Available colours.
+10. Product variations.
+11. Stock availability.
+12. Quantity selector.
+13. Add to Cart.
+14. Buy Now.
+15. Add to Wishlist.
+16. Size guide.
+17. Shipping information.
+18. Return information.
+19. Customer reviews.
+20. Related products.
+
+Product options must be configurable by the admin.
+
+For example, a product may have:
+- Small.
+- Medium.
+- Large.
+- XL.
+- XXL.
+
+Not every product must use the same sizes or colours.
+
+Do not assume all products have identical variations.
+
+When a customer selects a size or colour, ensure the correct product variant and stock record are used.
+
+Prevent customers from purchasing unavailable stock.
+
+---
+
+# 6. SHOPPING CART
+
+Build a fully functional cart.
+
+Features:
+- Add products.
+- Remove products.
+- Update quantities.
+- Select sizes.
+- Select colours.
+- Display product images.
+- Display unit prices.
+- Display item subtotals.
+- Calculate cart subtotal.
+- Display estimated shipping where available.
+- Display estimated taxes where applicable.
+- Display final total.
+- Continue shopping.
+- Proceed to checkout.
+- Proceed to WhatsApp ordering.
+
+Persist cart data appropriately for logged-in and guest customers.
+
+Validate stock again on the server during order creation.
+
+Use accurate decimal-based monetary calculations. Do not use floating-point arithmetic for financial calculations.
+
+---
+
+# 7. CUSTOMER ACCOUNTS
+
+Create a secure customer account experience.
+
+Customers should be able to:
+
+- Register.
+- Log in.
+- Log out.
+- Reset their password.
+- Update their profile.
+- Manage delivery addresses.
+- View previous orders.
+- View order details.
+- Track order status.
+- View payment status.
+- Manage their wishlist.
+- Submit product reviews where eligible.
+
+Allow guest checkout so customers do not have to create an account before purchasing.
+
+Do not create public admin registration.
+
+Use secure authentication and server-side authorization.
+
+---
+
+# 8. CHECKOUT AND ONLINE PAYMENTS
+
+Support both online checkout and WhatsApp ordering.
+
+### Checkout information
+
+Collect:
+- Customer full name.
+- Email address.
+- Phone number.
+- Country.
+- Province/state.
+- City.
+- Delivery address.
+- Postal/ZIP code.
+- Optional order notes.
+
+Support Canada and the United States.
+
+Use CAD as the store currency.
+
+### Shipping
+
+Create configurable shipping zones for:
+- Canada.
+- United States.
+
+The admin must be able to configure:
+- Shipping methods.
+- Shipping rates.
+- Free-shipping thresholds.
+- Delivery descriptions.
+- Estimated delivery information.
+
+Do not invent shipping rates or promise delivery dates.
+
+### Taxes
+
+Create a configurable tax system appropriate to the store's supported locations.
+
+Do not hardcode a universal tax rate.
+
+Taxes must be calculated according to the configured business rules and destination.
+
+### Flutterwave integration
+
+Flutterwave is the intended payment provider, but do not assume that a Canadian merchant account can accept and settle CAD transactions.
+
+Before activating live payments, verify the merchant account's actual supported currencies, country eligibility, and settlement options.
+
+Requirements:
+- Use the official current Flutterwave documentation.
+- Initialize transactions securely on the server.
+- Generate unique transaction references.
+- Associate transactions with the correct order.
+- Verify payment server-side.
+- Verify transaction amount.
+- Verify currency.
+- Verify transaction reference.
+- Verify order association.
+- Validate webhook signatures.
+- Prevent duplicate webhook processing.
+- Make payment updates idempotent.
+- Never expose secret keys in frontend code.
+- Never trust a browser redirect as proof of payment.
+
+If CAD support and settlement eligibility cannot be confirmed, keep live Flutterwave checkout disabled and show a clear admin configuration notice.
+
+Never silently charge customers in another currency.
+
+### Payment status
+
+Use separate payment and order status fields.
+
+Payment statuses:
+- Pending.
+- Successful.
+- Failed.
+- Refunded.
+
+Order statuses:
+- Awaiting Payment.
+- Payment Pending.
+- Paid.
+- Processing.
+- Shipped.
+- Delivered.
+- Cancelled.
+- Refunded.
+
+Only a verified successful payment may mark an order as paid.
+
+---
+
+# 9. WHATSAPP ORDERING
+
+WhatsApp ordering must be fully functional.
+
+Add WhatsApp order options:
+- On product details pages.
+- In the shopping cart.
+- During the checkout process.
+- As a floating WhatsApp contact icon.
+
+When a customer chooses WhatsApp checkout:
+
+1. Collect the customer's order details.
+2. Validate the cart.
+3. Create a pending order record in the database.
+4. Generate a unique order reference.
+5. Prepare a prefilled WhatsApp message.
+
+The message should contain:
+- Customer name.
+- Phone number.
+- Order reference.
+- Product names.
+- Selected sizes.
+- Selected colours.
+- Quantities.
+- Unit prices.
+- Item totals.
+- Subtotal.
+- Shipping amount if configured.
+- Estimated taxes if calculated.
+- Total amount in CAD.
+- Delivery address.
+- Customer notes.
+
+Open WhatsApp with the prepared message.
+
+The customer must manually send the message.
+
+IMPORTANT:
+Opening WhatsApp does not mean the order has been confirmed, paid, or delivered.
+
+Keep WhatsApp-originated orders clearly identified in the admin dashboard.
+
+The WhatsApp phone number must be configurable from Website Settings. Do not invent a number.
+
+---
+
+# 10. ORDER MANAGEMENT
+
+Every order must be saved in the real database.
+
+Admin order management should include:
+- Order reference.
+- Customer details.
+- Products ordered.
+- Variations.
+- Quantities.
+- Prices.
+- Subtotal.
+- Shipping.
+- Taxes.
+- Total.
+- Payment method.
+- Payment status.
+- Order status.
+- Order creation date.
+- Customer delivery information.
+- Internal admin notes.
+
+Allow authorized administrators to:
+- Search orders.
+- Filter orders.
+- Open order details.
+- Update order status.
+- Update internal notes.
+- View payment records.
+- Export order data.
+
+Never allow an admin to mark a transaction as successfully paid merely because a customer says they paid. Any manual payment confirmation must be recorded as a separately authorized, auditable administrative action.
+
+---
+
+# 11. FUNCTIONAL ADMIN DASHBOARD
+
+Build a comprehensive admin dashboard at a protected route such as `/admin`.
+
+This dashboard is a core part of the project and must connect to the actual backend and database.
+
+It must not be a static mockup.
+
+### Admin design
+
+Use CBJ's brand identity:
+- Black sidebar.
+- White content area.
+- Pink active states.
+- Elegant cards.
+- Clear tables.
+- Professional charts where actual data exists.
+- Responsive layout.
+
+### Sidebar navigation
+
+Create the following modules:
+
+**CORE ADMIN**
+1. Dashboard.
+2. Branding & Logo.
+3. Media Library.
+4. Homepage Editor.
+5. Products.
+6. Collections.
+7. Orders.
+8. Customers.
+9. Inventory.
+10. Reviews.
+11. Events.
+12. Pages & Content.
+13. Navigation & Footer.
+14. SEO.
+15. Website Settings.
+16. Admin Users & Roles.
+
+**PREMIUM FEATURES**
+Create a separate premium section with locked modules described later in this prompt.
+
+### A. Dashboard overview
+
+Display real database metrics:
+- Total orders.
+- Total revenue from verified paid orders.
+- Pending orders.
+- Completed orders.
+- Total customers.
+- Total published products.
+- Low-stock products.
+- Recent orders.
+- Recent customer activity where available.
+
+Never display fabricated analytics or placeholder sales figures as real business data.
+
+If there is no data, show useful empty states.
+
+### B. Branding & Logo
+
+Allow the authorized administrator to:
+- Upload a new logo.
+- Replace the existing logo.
+- Upload favicon.
+- Configure primary colours.
+- Configure secondary colours.
+- Configure typography where supported.
+- Edit tagline.
+- Preview branding changes.
+
+### C. Media Library
+
+Build a real media management module.
+
+Features:
+- Upload images.
+- Preview images.
+- Search media.
+- Organize media.
+- Add alternative text.
+- Replace media.
+- Delete unused media safely.
+- Store media metadata.
+
+Use the project's existing storage integration or a suitable Vercel-compatible storage service.
+
+Store image URLs and metadata in Neon, not raw image binaries.
+
+### D. Homepage Editor
+
+Allow the admin to manage:
+- Announcement bar.
+- Hero heading.
+- Hero descriptions.
+- Hero images.
+- Mobile hero images.
+- Buttons.
+- Collection sections.
+- Featured products.
+- Best sellers.
+- Brand story.
+- Reviews section visibility.
+- Events section.
+- Instagram/gallery images.
+- Newsletter section.
+- Section ordering.
+- Section visibility.
+
+Changes must appear on the public website.
+
+### E. Product Management
+
+Allow administrators to:
+- Create products.
+- Edit products.
+- Delete or archive products.
+- Upload multiple product images.
+- Set product names.
+- Set descriptions.
+- Set CAD prices.
+- Set discounted prices.
+- Configure SKUs.
+- Create product variants.
+- Configure sizes.
+- Configure colours.
+- Manage stock.
+- Assign collections.
+- Set featured products.
+- Publish or unpublish products.
+- Manage product SEO.
+
+### F. Collections Management
+
+Create, edit, delete, reorder, publish, and unpublish collections.
+
+Allow:
+- Collection name.
+- Description.
+- Cover image.
+- SEO details.
+- Product assignments.
+- Visibility.
+- Display order.
+
+### G. Orders
+
+Create a complete order management interface.
+
+Include:
+- Order table.
+- Search.
+- Filters.
+- Order detail view.
+- Customer details.
+- Items purchased.
+- Payment status.
+- Order status.
+- Internal notes.
+- Shipping information.
+- WhatsApp-originated order indicator.
+- Export capability.
+
+### H. Customers
+
+Allow administrators to:
+- View customers.
+- Search customers.
+- View customer details.
+- View order history.
+- View customer contact information.
+- Manage account status where appropriate.
+
+Respect customer privacy and restrict access according to administrator roles.
+
+### I. Inventory
+
+Include:
+- Product stock levels.
+- Variant stock levels.
+- Low-stock indicators.
+- Stock adjustment.
+- Stock movement records.
+- Inventory history.
+
+Prevent overselling through server-side stock validation and appropriate transaction handling.
+
+### J. Reviews
+
+Allow administrators to:
+- View reviews.
+- Approve reviews.
+- Reject reviews.
+- Hide reviews.
+- Delete inappropriate reviews.
+- Identify verified purchases based on real order records.
+
+### K. Events
+
+Allow full event creation, editing, deletion, publishing, and scheduling where supported.
+
+### L. Pages & Content
+
+Allow administrators to create and edit:
+- About Us.
+- Contact.
+- FAQ.
+- Shipping Policy.
+- Returns Policy.
+- Privacy Policy.
+- Terms and Conditions.
+- Custom pages.
+
+### M. Navigation & Footer
+
+Allow editing of:
+- Main navigation.
+- Dropdown menus.
+- Footer links.
+- Footer descriptions.
+- Social media URLs.
+- Contact details.
+- WhatsApp details.
+
+### N. SEO Management
+
+Allow editing:
+- Page titles.
+- Meta descriptions.
+- SEO-friendly URLs.
+- Open Graph images.
+- Product SEO.
+- Collection SEO.
+- Canonical URLs where appropriate.
+
+Implement sitemap.xml, robots.txt, structured data where appropriate, and search-engine-friendly page rendering.
+
+### O. Website Settings
+
+Allow configuration of:
+- Store name.
+- Store logo.
+- Contact email.
+- Phone number.
+- WhatsApp number.
+- Business address where provided.
+- Currency.
+- Shipping zones.
+- Shipping rates.
+- Tax configuration.
+- Payment provider settings.
+- Social media links.
+- Announcement bar.
+- Store availability.
+
+Never invent contact details.
+
+### P. Admin Users & Roles
+
+Create role-based access control.
+
+Suggested roles:
+- Super Admin.
+- Store Manager.
+- Product Manager.
+- Order Manager.
+- Content Manager.
+
+Only authorized users should access protected modules.
+
+Do not expose admin functions through public API endpoints.
+
+Do not create public admin signup.
+
+---
+
+# 12. PREMIUM FEATURES — LOCKED UNTIL CLIENT PAYMENT
+
+Create a separate sidebar group called:
+
+**PREMIUM FEATURES**
+
+These are future paid modules.
+
+Create professional locked preview pages for each module. The tabs should be visible to administrators, but their actual advanced functionality must not be implemented or activated yet.
+
+Use:
+- Lock icons.
+- PREMIUM labels.
+- Brief feature descriptions.
+- Benefits.
+- Upgrade notice.
+- Disabled action buttons.
+- A consistent premium design.
+
+Only a developer-controlled entitlement mechanism may unlock these modules after payment.
+
+Normal store administrators must not be able to unlock them by clicking a button or changing frontend state.
+
+Create these locked modules:
+
+1. Advanced Payment Gateways.
+2. Email & Automation.
+3. Automated Order Confirmation.
+4. PDF Invoice Generation.
+5. Invoice Management & Downloads.
+6. Unpaid Order Reminders.
+7. Abandoned Cart Recovery.
+8. Advanced Sales Analytics.
+9. Customer Loyalty Programme.
+10. Advanced Discount Engine.
+11. Gift Card Management.
+12. Affiliate & Referral System.
+13. Advanced Inventory.
+14. Multi-Location Inventory.
+15. WhatsApp Commerce Automation.
+16. Advanced Customer CRM.
+17. Product Recommendation Engine.
+18. Advanced Reporting.
+
+### Email & Automation premium preview
+
+Create a dedicated Email & Automation module with preview tabs:
+
+- Email & Automation Overview.
+- Automated Order Confirmation.
+- Payment Confirmation Emails.
+- PDF Invoice Generation.
+- Invoice Management & Downloads.
+- Unpaid Order Reminders.
+- Abandoned Cart Recovery.
+- Shipping Notifications.
+- Delivery Notifications.
+- Promotional Email Campaigns.
+- Customer Email Management.
+- Email Templates.
+- Email Delivery Logs.
+- Email Provider Settings.
+
+Show a professional preview explaining what each feature will do when activated.
+
+IMPORTANT:
+Do not implement email automation yet.
+
+Do not install or configure Resend, SendGrid, or another email provider.
+
+Do not generate real PDF invoices.
+
+Do not create email-sending endpoints.
+
+Do not create reminder jobs.
+
+Do not create fake email delivery logs or invoice records.
+
+Do not request or store email-provider API keys.
+
+All these features must remain visibly locked until the developer activates the appropriate entitlement.
+
+The upgrade CTA must remain disabled and display an explanatory message.
+
+---
+
+# 13. DATABASE AND BACKEND
+
+The application must use the project's actual backend.
+
+**Preferred database: Neon PostgreSQL through the existing Vercel integration.**
+
+Before making changes:
+1. Inspect the existing project.
+2. Identify the current framework.
+3. Identify the existing database connection.
+4. Inspect environment variables.
+5. Identify existing authentication and storage integrations.
+6. Preserve existing working functionality.
+
+If Neon is already connected, reuse that connection.
+
+Do not create a Supabase project.
+
+Do not replace Neon with another database.
+
+Do not create a duplicate database connection unnecessarily.
+
+Use appropriate database tables for:
+- Admin users.
+- Customers.
+- Products.
+- Product images.
+- Product variants.
+- Collections.
+- Collection-product relationships.
+- Orders.
+- Order items.
+- Payments.
+- Inventory.
+- Stock movements.
+- Reviews.
+- Events.
+- Pages.
+- Homepage sections.
+- Navigation.
+- Website settings.
+- Newsletter subscribers.
+- Wishlists.
+- Customer addresses.
+- Premium entitlements.
+- Audit logs.
+
+Use appropriate:
+- Foreign keys.
+- Unique constraints.
+- Indexes.
+- Validation.
+- Database transactions.
+- Migrations.
+
+Use appropriate decimal/numeric database types for financial amounts.
+
+Use secure server-side database operations.
+
+Never expose database credentials to the browser.
+
+Do not use local mock arrays as a substitute for real database records.
+
+---
+
+# 14. SECURITY AND QUALITY
+
+Implement:
+- Secure authentication.
+- Server-side authorization.
+- Role-based permissions.
+- Input validation.
+- Output escaping.
+- Secure session handling.
+- Rate limiting on sensitive endpoints.
+- Protection against unauthorized admin access.
+- Payment webhook validation.
+- Safe file upload validation.
+- Audit logging for sensitive admin actions.
+- Error handling.
+- Proper loading states.
+- Empty states.
+- Success and failure notifications.
+
+Do not expose secret keys.
+
+Do not trust frontend values for product prices, stock, payment status, or order totals. Recalculate and validate these on the server.
+
+Use secure checkout and order creation.
+
+---
+
+# 15. TECHNICAL IMPLEMENTATION
+
+Use the existing project's framework and architecture wherever possible.
+
+Preferred implementation:
+- React.
+- TypeScript.
+- Tailwind CSS.
+- A suitable routing solution.
+- Server-side API routes compatible with Vercel.
+- Neon PostgreSQL.
+- Existing or Vercel-compatible image storage.
+- Secure authentication.
+
+Do not rewrite the entire application unnecessarily.
+
+Do not break existing working pages, integrations, or components.
+
+Do not remove existing working features without a clear technical reason.
+
+Write complete, functional source files rather than incomplete snippets.
+
+Keep the code organized into reusable components.
+
+Ensure the application builds successfully.
+
+Ensure the website works on:
+- Desktop.
+- Tablet.
+- Android phones.
+- iPhones.
+
+Optimize:
+- Images.
+- Page loading.
+- Mobile navigation.
+- Product browsing.
+- Search.
+- Checkout.
+- SEO.
+
+---
+
+# 16. WHATSAPP FLOATING BUTTON
+
+Add a floating WhatsApp contact button across appropriate public pages.
+
+Requirements:
+- CBJ pink or WhatsApp green styling, consistent with the brand.
+- Clear WhatsApp icon.
+- Mobile-friendly placement.
+- Editable phone number.
+- Optional configurable introductory message.
+- Do not obstruct checkout controls or mobile navigation.
+
+It must open the correct WhatsApp conversation using the configured business number.
+
+---
+
+# 17. IMPORTANT CONTENT AND DATA RULES
+
+Do not invent:
+- Business contact details.
+- WhatsApp numbers.
+- Email addresses.
+- Customer reviews.
+- Sales figures.
+- Customer records.
+- Product stock.
+- Events.
+- Shipping rates.
+- Tax rates.
+- Payment confirmations.
+
+Use the provided brand information and administrator-managed content.
+
+If important information is missing, make the field configurable in the admin dashboard.
+
+For empty database tables, display professional empty states instead of fabricated content.
+
+Any illustrative sample used in a non-production design preview must be clearly identified as illustrative and must never be treated as a real transaction or customer record.
+
+---
+
+# 18. REQUIRED DEVELOPMENT WORKFLOW
+
+Follow this implementation sequence:
+
+**PHASE 1 — INSPECTION**
+- Inspect the current project.
+- Identify existing framework and dependencies.
+- Identify the Neon connection.
+- Identify storage and authentication.
+- Preserve existing functionality.
+
+**PHASE 2 — DESIGN SYSTEM**
+- Implement the CBJ colour system.
+- Set up typography.
+- Create reusable buttons, cards, navigation, forms, and layouts.
+- Follow the approved homepage design reference.
+
+**PHASE 3 — PUBLIC STOREFRONT**
+- Build homepage.
+- Build collections.
+- Build product listings.
+- Build product details.
+- Build search and filters.
+- Build cart.
+- Build customer account pages.
+- Build About, Events, Reviews, Contact, FAQ, and policy pages.
+
+**PHASE 4 — DATABASE AND BACKEND**
+- Implement database schema and migrations.
+- Connect public pages to real data.
+- Implement product and inventory operations.
+- Implement customer authentication.
+- Implement order creation.
+- Implement secure checkout logic.
+
+**PHASE 5 — WHATSAPP AND PAYMENT**
+- Implement WhatsApp order creation.
+- Implement WhatsApp message generation.
+- Implement Flutterwave integration only after eligibility and currency support are verified.
+- Implement secure server-side transaction verification.
+
+**PHASE 6 — ADMIN DASHBOARD**
+- Implement every core admin module.
+- Connect all admin forms and actions to the backend.
+- Implement role-based access.
+- Implement media uploads.
+- Ensure public website changes reflect admin updates.
+
+**PHASE 7 — PREMIUM PREVIEWS**
+- Implement locked premium sidebar modules.
+- Implement preview pages.
+- Keep all premium features inactive.
+- Implement developer-controlled entitlement checks.
+
+**PHASE 8 — TESTING**
+Test:
+- Desktop and mobile layouts.
+- Navigation.
+- Search.
+- Product filters.
+- Product variants.
+- Cart calculations.
+- Stock validation.
+- Customer authentication.
+- Guest checkout.
+- WhatsApp ordering.
+- Order creation.
+- Payment verification.
+- Admin permissions.
+- Image uploads.
+- Admin content editing.
+- Premium feature restrictions.
+- Database persistence.
+- Error handling.
+
+**PHASE 9 — DEPLOYMENT READINESS**
+- Ensure the project builds.
+- Check environment variables.
+- Check database migrations.
+- Check Vercel compatibility.
+- Check security.
+- Check mobile responsiveness.
+- Provide deployment instructions.
+
+---
+
+# 19. FINAL ACCEPTANCE REQUIREMENTS
+
+The project is not complete unless all of the following are satisfied:
+
+1. The customer-facing storefront looks premium and follows the approved CBJ design.
+2. All public pages are responsive.
+3. Products are loaded from the real database.
+4. Product variants and stock work correctly.
+5. Search and filters work.
+6. Cart calculations are accurate.
+7. Customer accounts work.
+8. Guest checkout works.
+9. WhatsApp ordering creates real pending orders.
+10. Payment status is verified securely.
+11. The admin dashboard is fully functional.
+12. Admin changes appear on the public website.
+13. Media uploads work.
+14. Orders and inventory are connected correctly.
+15. No fake sales or customer data are displayed.
+16. Premium modules remain locked.
+17. Email automation and PDF invoice generation remain unimplemented.
+18. The application uses the existing Neon database connection.
+19. The website is ready for Vercel deployment.
+20. The footer contains the subtle credit: "Developed by Emmanuel Kenny | StaySafelite".
+
+## FINAL INSTRUCTION
+
+Build the complete application, not merely a visual demonstration.
+
+Prioritize the customer shopping experience while ensuring the admin dashboard is equally functional and properly connected to the backend.
+
+Use the approved CBJ homepage design as your visual direction.
+
+Do not stop after creating the homepage. Continue through the full shopping flow, database integration, order management, and admin dashboard.
+
+Do not replace real functionality with mock buttons, static charts, fake transactions, or placeholder API responses.
+
+If a third-party integration cannot be activated because credentials or business eligibility are missing, build the appropriate configuration interface, keep the integration safely disabled, and explain exactly what is needed to activate it.
+
+Deliver a polished, maintainable, secure, production-ready CBJ e-commerce platform.
