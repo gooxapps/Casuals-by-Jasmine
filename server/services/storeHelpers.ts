@@ -333,8 +333,20 @@ export function calculateShippingAndTax(params: {
   const activeZones = params.settings.shipping_zones.filter(
     (z) => z.is_active && z.country === params.country
   );
+  const fallbackZone = {
+    id: params.country === 'CA' ? 'sz_ca_standard' : 'sz_us_standard',
+    country: params.country,
+    country_name: params.country === 'CA' ? 'Canada' : 'United States',
+    method_name: params.country === 'CA' ? 'Canada Standard Shipping' : 'United States Standard Shipping',
+    description: 'Delivered via Express Courier',
+    rate_cents: params.country === 'CA' ? 1500 : 2500,
+    free_threshold_cents: params.country === 'CA' ? 15000 : 25000,
+    estimated_delivery: params.country === 'CA' ? '3-5 Business Days' : '4-7 Business Days',
+    is_active: true,
+  };
+  const zonesToUse = activeZones.length > 0 ? activeZones : [fallbackZone];
   const chosenZone =
-    activeZones.find((z) => z.id === params.shippingZoneId) || activeZones[0] || null;
+    zonesToUse.find((z) => z.id === params.shippingZoneId) || zonesToUse[0] || null;
 
   let shippingCents = 0;
   let shippingMethodName = 'To be confirmed by store';
@@ -370,7 +382,7 @@ export function calculateShippingAndTax(params: {
     : 0;
 
   return {
-    availableZones: activeZones,
+    availableZones: zonesToUse,
     chosenZone,
     shippingCents,
     shippingMethodName,

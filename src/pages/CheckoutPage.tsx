@@ -433,47 +433,39 @@ export function CheckoutPage() {
           {/* Shipping Method Selection */}
           <div className="bg-white rounded-2xl border border-black/8 p-6 space-y-3">
             <h2 className="font-editorial text-xl font-bold">2. Shipping Method</h2>
-            {quote?.availableZones?.length > 0 ? (
-              <div className="space-y-2">
-                {quote.availableZones.map((z: any) => (
-                  <label
-                    key={z.id}
-                    className={`flex items-center justify-between p-3.5 rounded-xl border cursor-pointer ${
-                      selectedZoneId === z.id
-                        ? 'border-[#D4145A] bg-[#FFF1F6]/50'
-                        : 'border-black/10'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="radio"
-                        name="shippingZone"
-                        checked={selectedZoneId === z.id}
-                        onChange={() => setSelectedZoneId(z.id)}
-                        className="text-[#D4145A]"
-                      />
-                      <div>
-                        <div className="text-sm font-semibold">{z.method_name}</div>
-                        <div className="text-xs text-neutral-500">
-                          {z.description} {z.estimated_delivery ? `· ${z.estimated_delivery}` : ''}
-                        </div>
+            <div className="space-y-2">
+              {quote?.availableZones?.map((z: any) => (
+                <label
+                  key={z.id}
+                  className={`flex items-center justify-between p-3.5 rounded-xl border cursor-pointer ${
+                    selectedZoneId === z.id
+                      ? 'border-[#D4145A] bg-[#FFF1F6]/50'
+                      : 'border-black/10'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="radio"
+                      name="shippingZone"
+                      checked={selectedZoneId === z.id}
+                      onChange={() => setSelectedZoneId(z.id)}
+                      className="text-[#D4145A]"
+                    />
+                    <div>
+                      <div className="text-sm font-semibold">{z.method_name}</div>
+                      <div className="text-xs text-neutral-500">
+                        {z.description} {z.estimated_delivery ? `· ${z.estimated_delivery}` : ''}
                       </div>
                     </div>
-                    <span className="text-sm font-bold tabular-nums">
-                      {z.free_threshold_cents && quote.subtotalCents >= z.free_threshold_cents
-                        ? 'FREE'
-                        : formatCAD(z.rate_cents)}
-                    </span>
-                  </label>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-neutral-600 bg-[#F8F8F8] p-3.5 rounded-lg">
-                Shipping rates for {country === 'CA' ? 'Canada' : 'United States'} have not yet
-                been configured in Admin &gt; Website Settings. You can proceed via WhatsApp
-                ordering so our team confirms exact shipping before payment.
-              </p>
-            )}
+                  </div>
+                  <span className="text-sm font-bold tabular-nums">
+                    {z.free_threshold_cents && quote?.subtotalCents >= z.free_threshold_cents
+                      ? 'FREE'
+                      : formatCAD(z.rate_cents)}
+                  </span>
+                </label>
+              ))}
+            </div>
           </div>
 
           {/* Payment Method */}
