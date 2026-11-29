@@ -380,10 +380,10 @@ export const DEFAULT_SETTINGS: WebsiteSettings = {
   flutterwave_enabled: false,
   flutterwave_cad_verified: process.env.FLUTTERWAVE_CAD_VERIFIED === 'true',
   flutterwave_public_key: process.env.FLUTTERWAVE_PUBLIC_KEY || '',
-  square_enabled: false,
+  square_enabled: Boolean(process.env.SQUARE_ACCESS_TOKEN),
   square_application_id: process.env.SQUARE_APPLICATION_ID || '',
-  square_location_id: process.env.SQUARE_LOCATION_ID || '',
-  square_environment: process.env.SQUARE_ENVIRONMENT || 'sandbox',
+  square_location_id: process.env.SQUARE_LOCATION_ID || 'L9YE0DK6Q2NRS',
+  square_environment: process.env.SQUARE_ENVIRONMENT || 'production',
   seo_default_title: 'Casuals by Jasmine (CBJ) — Elegant African Fashion',
   seo_default_description:
     'Canadian-based African-inspired ready-to-wear fashion boutique. Elegance. Confidence. Comfort. Shipping across Canada & USA.',

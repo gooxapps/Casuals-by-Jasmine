@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Clock, Download, Package } from 'lucide-react';
+import { CheckCircle2, Clock, Download, MessageCircle, Package } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { formatCAD } from '../utils/currency';
 import { downloadAuthorizedPdf } from '../utils/downloadPdf';
@@ -159,17 +159,24 @@ export function OrderConfirmationPage() {
             <Download className="w-4 h-4" />
             <span>{downloading ? 'Preparing PDF...' : 'Download PDF Invoice'}</span>
           </button>
+
+          <a
+            href={`https://wa.me/?text=${encodeURIComponent(
+              `Hello! Here is my Casuals by Jasmine (CBJ) order receipt:\n\nOrder Ref: ${order.order_reference}\nStatus: ${order.order_status} (${order.payment_status})\nTotal: ${formatCAD(order.total_cents)}\n\nThank you!`
+            )}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#25D366] hover:bg-[#20ba5a] text-white text-sm font-semibold"
+          >
+            <MessageCircle className="w-4 h-4" />
+            <span>Share Receipt to WhatsApp</span>
+          </a>
+
           <Link
             to="/shop"
             className="px-5 py-2.5 rounded-lg bg-[#D4145A] text-white text-sm font-semibold"
           >
             Continue Shopping
-          </Link>
-          <Link
-            to="/account"
-            className="px-5 py-2.5 rounded-lg border border-black/15 text-sm font-semibold"
-          >
-            Customer Account
           </Link>
         </div>
       </div>

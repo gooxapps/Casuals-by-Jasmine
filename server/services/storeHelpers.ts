@@ -51,9 +51,11 @@ export async function getWebsiteSettings(): Promise<WebsiteSettings> {
       square_application_id:
         process.env.SQUARE_APPLICATION_ID || parsed.square_application_id || '',
       square_location_id:
-        process.env.SQUARE_LOCATION_ID || parsed.square_location_id || '',
+        process.env.SQUARE_LOCATION_ID || parsed.square_location_id || 'L9YE0DK6Q2NRS',
       square_environment:
-        process.env.SQUARE_ENVIRONMENT || parsed.square_environment || 'sandbox',
+        process.env.SQUARE_ENVIRONMENT || parsed.square_environment || 'production',
+      square_enabled:
+        Boolean(parsed.square_enabled) || Boolean(process.env.SQUARE_ACCESS_TOKEN),
     };
   } catch {
     return { ...DEFAULT_SETTINGS };

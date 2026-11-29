@@ -22,12 +22,8 @@ export function CheckoutPage() {
   );
 
   const initialMethod =
-    searchParams.get('method') === 'whatsapp'
-      ? 'whatsapp'
-      : squareReady
-      ? 'square'
-      : 'online';
-  const [checkoutMethod, setCheckoutMethod] = useState<'online' | 'whatsapp' | 'square'>(initialMethod);
+    searchParams.get('method') === 'whatsapp' ? 'whatsapp' : 'square';
+  const [checkoutMethod, setCheckoutMethod] = useState<'square' | 'whatsapp'>(initialMethod);
 
   const [customerName, setCustomerName] = useState(customer?.full_name || '');
   const [customerEmail, setCustomerEmail] = useState(customer?.email || '');
@@ -131,8 +127,7 @@ export function CheckoutPage() {
       .catch(() => {});
   }, [cart, country, provinceState, selectedZoneId]);
 
-  const flutterwaveReady =
-    Boolean(settings?.flutterwave_enabled) && Boolean(settings?.flutterwave_cad_verified);
+
 
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -314,11 +309,6 @@ export function CheckoutPage() {
             Guest checkout supported · Prices in Canadian Dollars (CAD)
           </p>
         </div>
-        {!customer && (
-          <Link to="/account" className="text-xs font-semibold text-[#D4145A] hover:underline">
-            Have an account? Sign in
-          </Link>
-        )}
       </div>
 
       <form onSubmit={handleSubmitOrder} className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -503,10 +493,10 @@ export function CheckoutPage() {
                 >
                   <div className="flex items-center gap-2 font-semibold text-sm text-[#111111]">
                     <CreditCard className="w-4 h-4 text-[#D4145A]" />
-                    <span>Square Secure Card Checkout (CAD)</span>
+                    <span>Pay securely with Square</span>
                   </div>
                   <p className="text-xs text-neutral-600 mt-1">
-                    Pay securely with credit or debit card via Square Web Payments.
+                    Payment will be processed in Canadian dollars (CAD).
                   </p>
                 </button>
               )}
@@ -528,26 +518,6 @@ export function CheckoutPage() {
                   Saves your pending order & prepares a detailed WhatsApp summary for CBJ.
                 </p>
               </button>
-
-              <button
-                type="button"
-                onClick={() => setCheckoutMethod('online')}
-                className={`p-4 rounded-xl border text-left transition-colors ${
-                  checkoutMethod === 'online'
-                    ? 'border-[#D4145A] bg-[#FFF1F6]'
-                    : 'border-black/15 hover:border-[#D4145A]'
-                }`}
-              >
-                <div className="flex items-center gap-2 font-semibold text-sm text-[#111111]">
-                  <CreditCard className="w-4 h-4 text-[#D4145A]" />
-                  <span>Online Checkout (Flutterwave CAD)</span>
-                </div>
-                <p className="text-xs text-neutral-600 mt-1">
-                  {flutterwaveReady
-                    ? 'Verified CAD online payment via Flutterwave.'
-                    : 'Pending CAD merchant settlement verification.'}
-                </p>
-              </button>
             </div>
 
             {checkoutMethod === 'square' && (
@@ -559,23 +529,6 @@ export function CheckoutPage() {
                 <p className="text-[11px] text-neutral-500">
                   Secured by Square Payments SDK ({settings?.square_environment || 'sandbox'} mode).
                 </p>
-              </div>
-            )}
-
-            {checkoutMethod === 'online' && !flutterwaveReady && (
-              <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-3 text-xs text-amber-900">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
-                <div>
-                  <p className="font-semibold">
-                    Live Flutterwave CAD Checkout is Currently Disabled
-                  </p>
-                  <p className="mt-1">
-                    Per CBJ payment compliance, live online checkout remains disabled until the
-                    merchant account&apos;s CAD currency acceptance, country eligibility, and
-                    server keys are verified in Admin &gt; Website Settings. Please choose{' '}
-                    <strong>Order via WhatsApp</strong> or <strong>Square</strong> to complete your order now.
-                  </p>
-                </div>
               </div>
             )}
           </div>
@@ -638,7 +591,7 @@ export function CheckoutPage() {
 
           <button
             type="submit"
-            disabled={submitting || (checkoutMethod === 'online' && !flutterwaveReady)}
+            disabled={submitting}
             className="w-full py-3.5 px-5 rounded-lg bg-[#D4145A] hover:bg-[#B0104A] disabled:bg-neutral-300 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
           >
             {checkoutMethod === 'whatsapp' ? (
@@ -649,7 +602,7 @@ export function CheckoutPage() {
             ) : (
               <>
                 <Lock className="w-4 h-4" />
-                <span>{submitting ? 'Initializing Payment...' : 'Pay Securely with Flutterwave'}</span>
+                <span>{submitting ? 'Processing Payment...' : 'Pay securely with Square'}</span>
               </>
             )}
           </button>
