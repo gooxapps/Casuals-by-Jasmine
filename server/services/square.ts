@@ -32,7 +32,7 @@ let cachedLocationCheck: {
 } | null = null;
 
 export function getSquareEnvironment(): SquareEnvironment {
-  const raw = String(process.env.SQUARE_ENVIRONMENT || 'sandbox').trim().toLowerCase();
+  const raw = String(process.env.SQUARE_ENVIRONMENT || 'production').trim().toLowerCase();
   return raw === 'production' ? 'production' : 'sandbox';
 }
 
@@ -40,7 +40,7 @@ export function getSquareServerConfig() {
   const environment = getSquareEnvironment();
   const accessToken = String(process.env.SQUARE_ACCESS_TOKEN || '').trim();
   const applicationId = String(process.env.SQUARE_APPLICATION_ID || '').trim();
-  const locationId = String(process.env.SQUARE_LOCATION_ID || '').trim();
+  const locationId = String(process.env.SQUARE_LOCATION_ID || 'L9YE0DK6Q2NRS').trim();
   const webhookSignatureKey = String(process.env.SQUARE_WEBHOOK_SIGNATURE_KEY || '').trim();
   const webhookNotificationUrl = String(process.env.SQUARE_WEBHOOK_NOTIFICATION_URL || '').trim();
 
