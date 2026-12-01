@@ -33,7 +33,7 @@ publicRouter.get('/storefront', async (_req, res) => {
           [true]
         ),
         db.query<any>(
-          'SELECT * FROM products WHERE is_published = $1 ORDER BY created_at DESC LIMIT 8',
+          'SELECT * FROM products WHERE is_published = $1 ORDER BY created_at DESC LIMIT 10',
           [true]
         ),
         db.query<any>(
@@ -45,7 +45,7 @@ publicRouter.get('/storefront', async (_req, res) => {
            GROUP BY p.id
            HAVING p.is_best_seller = $2 OR COALESCE(SUM(oi.quantity), 0) > 0
            ORDER BY units_sold DESC, p.created_at DESC
-           LIMIT 4`,
+           LIMIT 5`,
           [true, true]
         ),
         db.query<any>(

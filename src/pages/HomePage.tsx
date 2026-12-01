@@ -133,7 +133,7 @@ export function HomePage() {
                 <p className="font-script text-[26px] sm:text-[30px] text-[#111111] leading-none">
                   {cfg.eyebrow || 'Welcome to'}
                 </p>
-                <h1 className="font-editorial text-4xl sm:text-[46px] xl:text-[52px] font-bold leading-[1.04] tracking-tight text-[#111111] whitespace-nowrap">
+                <h1 className="font-editorial text-3xl sm:text-[46px] xl:text-[52px] font-bold leading-[1.04] tracking-tight text-[#111111] sm:whitespace-nowrap">
                   {cfg.headingPrefix || 'Casuals by'}{' '}
                   <span className="text-[#D4145A]">{cfg.headingAccent || 'Jasmine'}</span>
                 </h1>
@@ -202,8 +202,8 @@ export function HomePage() {
       case 'benefits':
         return (
           <section key={sec.id} className="bg-white border-b border-black/10">
-            <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-y-4 lg:gap-y-0 lg:divide-x lg:divide-black/12">
+            <div className="max-w-[1380px] mx-auto px-3 sm:px-6 lg:px-8 py-3.5">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-0 lg:divide-x lg:divide-black/12">
                 {(cfg.items || []).map((item: any, idx: number) => (
                   <div
                     key={idx}
@@ -318,20 +318,20 @@ export function HomePage() {
 
       case 'new_arrivals':
         return (
-          <section key={sec.id} className="bg-[#F8F8F8] py-14 border-y border-black/6">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+          <section key={sec.id} className="bg-[#F8F8F8] py-10 sm:py-12 border-y border-black/6">
+            <div className="max-w-[1440px] mx-auto px-2.5 sm:px-5 lg:px-8">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 sm:gap-4 mb-5 sm:mb-6">
                 <div>
-                  <h2 className="font-editorial text-3xl font-bold text-[#111111]">
+                  <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[#111111]">
                     {cfg.heading || 'New Arrivals'}
                   </h2>
-                  <p className="text-sm text-neutral-600 mt-1">
+                  <p className="text-xs sm:text-sm text-neutral-600 mt-1">
                     {cfg.subtitle || 'Fresh ready-to-wear African-inspired pieces added to our studio.'}
                   </p>
                 </div>
                 <Link
                   to="/shop?sort=newest"
-                  className="text-sm font-semibold text-[#D4145A] hover:underline inline-flex items-center gap-1"
+                  className="text-xs sm:text-sm font-semibold text-[#D4145A] hover:underline inline-flex items-center gap-1 self-start sm:self-auto"
                 >
                   <span>Shop All</span>
                   <ArrowRight className="w-4 h-4" />
@@ -364,7 +364,7 @@ export function HomePage() {
                   </div>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3.5 lg:gap-4">
                   {storefront.newArrivals.map((p) => (
                     <ProductCard key={p.id} product={p} />
                   ))}
@@ -376,19 +376,19 @@ export function HomePage() {
 
       case 'best_sellers':
         return (
-          <section key={sec.id} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+          <section key={sec.id} className="max-w-[1440px] mx-auto px-2.5 sm:px-5 lg:px-8 py-10 sm:py-12">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 sm:gap-4 mb-5 sm:mb-6">
               <div>
-                <h2 className="font-editorial text-3xl font-bold text-[#111111]">
+                <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[#111111]">
                   {cfg.heading || 'Best Sellers'}
                 </h2>
-                <p className="text-sm text-neutral-600 mt-1">
+                <p className="text-xs sm:text-sm text-neutral-600 mt-1">
                   {cfg.subtitle || 'Signature CBJ favourites based on verified customer orders.'}
                 </p>
               </div>
               <Link
                 to="/shop?sort=popular"
-                className="text-sm font-semibold text-[#D4145A] hover:underline inline-flex items-center gap-1"
+                className="text-xs sm:text-sm font-semibold text-[#D4145A] hover:underline inline-flex items-center gap-1 self-start sm:self-auto"
               >
                 <span>View All</span>
                 <ArrowRight className="w-4 h-4" />
@@ -403,7 +403,7 @@ export function HomePage() {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3.5 lg:gap-4">
                 {storefront.bestSellers.map((p) => (
                   <ProductCard key={p.id} product={p} />
                 ))}
