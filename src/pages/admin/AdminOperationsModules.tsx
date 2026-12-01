@@ -228,11 +228,13 @@ export function AdminOrdersModule() {
   const [manualRef, setManualRef] = useState('');
 
   const loadOrders = async () => {
+    if (!adminToken) return;
     const params = new URLSearchParams();
     if (q) params.set('q', q);
     if (statusFilter) params.set('status', statusFilter);
     if (channelFilter) params.set('channel', channelFilter);
     const res = await fetch(`/api/admin/orders?${params.toString()}`, {
+      credentials: 'include',
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     if (res.ok) {
@@ -247,7 +249,7 @@ export function AdminOrdersModule() {
 
   useEffect(() => {
     loadOrders();
-  }, [q, statusFilter, channelFilter]);
+  }, [q, statusFilter, channelFilter, adminToken]);
 
   const handleUpdateOrder = async (orderId: string, patch: any) => {
     const res = await fetch(`/api/admin/orders/${orderId}`, {
@@ -614,7 +616,9 @@ export function AdminCustomersModule() {
   );
 
   const load = async () => {
+    if (!adminToken) return;
     const res = await fetch('/api/admin/customers', {
+      credentials: 'include',
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     if (res.ok) setCustomers((await res.json()).customers || []);
@@ -622,7 +626,7 @@ export function AdminCustomersModule() {
 
   useEffect(() => {
     load();
-  }, []);
+  }, [adminToken]);
 
   const openDetail = async (id: string) => {
     const res = await fetch(`/api/admin/customers/${id}`, {
@@ -812,7 +816,9 @@ export function AdminReviewsModule() {
   const [reviews, setReviews] = useState<Review[]>([]);
 
   const load = async () => {
+    if (!adminToken) return;
     const res = await fetch('/api/admin/reviews', {
+      credentials: 'include',
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     if (res.ok) setReviews((await res.json()).reviews || []);
@@ -820,7 +826,7 @@ export function AdminReviewsModule() {
 
   useEffect(() => {
     load();
-  }, []);
+  }, [adminToken]);
 
   const updateStatus = async (id: string, status: string) => {
     const res = await fetch(`/api/admin/reviews/${id}`, {
@@ -932,7 +938,9 @@ export function AdminEventsModule() {
   const [uploadingCover, setUploadingCover] = useState(false);
 
   const load = async () => {
+    if (!adminToken) return;
     const res = await fetch('/api/admin/events', {
+      credentials: 'include',
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     if (res.ok) setEvents((await res.json()).events || []);
@@ -940,7 +948,7 @@ export function AdminEventsModule() {
 
   useEffect(() => {
     load();
-  }, []);
+  }, [adminToken]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();

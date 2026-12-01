@@ -12,6 +12,15 @@ CREATE TABLE IF NOT EXISTS admin_users (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  id TEXT PRIMARY KEY,
+  admin_id TEXT NOT NULL REFERENCES admin_users(id) ON DELETE CASCADE,
+  token_hash TEXT UNIQUE NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS customers (
   id TEXT PRIMARY KEY,
   email TEXT UNIQUE NOT NULL,
@@ -116,7 +125,7 @@ CREATE TABLE IF NOT EXISTS orders (
   total_cents INTEGER NOT NULL,
   shipping_method_name TEXT NOT NULL DEFAULT '',
   order_channel TEXT NOT NULL CHECK (order_channel IN ('online', 'whatsapp')),
-  payment_method TEXT NOT NULL CHECK (payment_method IN ('flutterwave', 'whatsapp', 'manual')),
+  payment_method TEXT NOT NULL CHECK (payment_method IN ('square', 'flutterwave', 'whatsapp', 'manual')),
   payment_status TEXT NOT NULL CHECK (payment_status IN ('Pending', 'Successful', 'Failed', 'Refunded')),
   order_status TEXT NOT NULL CHECK (order_status IN ('Awaiting Payment', 'Payment Pending', 'Paid', 'Processing', 'Shipped', 'Delivered', 'Cancelled', 'Refunded')),
   internal_notes TEXT NOT NULL DEFAULT '',
@@ -334,5 +343,6 @@ CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(order_status, payment_sta
 CREATE INDEX IF NOT EXISTS idx_reviews_product_status ON reviews(product_id, status);
 CREATE INDEX IF NOT EXISTS idx_stock_movements_variant ON stock_movements(variant_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_admin_sessions_token_hash ON admin_sessions(token_hash);
 CREATE INDEX IF NOT EXISTS idx_custom_invoices_created ON custom_invoices(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_contact_messages_created ON contact_messages(created_at DESC);

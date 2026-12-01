@@ -1,6 +1,13 @@
-import React, { Suspense, lazy } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
-import { StoreProvider } from './context/StoreContext';
+import React, { Suspense, lazy, useEffect } from 'react';
+import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import {
+  ADMIN_LAST_SECTION_KEY,
+  ADMIN_PREVIEW_SESSION_KEY,
+  ADMIN_WORKSPACE_KEY,
+  StoreProvider,
+  getSavedAdminPath,
+  useStore,
+} from './context/StoreContext';
 import { StoreHeader } from './components/StoreHeader';
 import { StoreFooter } from './components/StoreFooter';
 import { CartDrawer } from './components/CartDrawer';
@@ -54,8 +61,68 @@ function RouteFallback() {
 }
 
 function StorefrontLayout({ children }: { children: React.ReactNode }) {
+  const { admin, adminToken, checkingAdminSession } = useStore();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const savedAdminPath = getSavedAdminPath();
+  let savedLabel = 'Dashboard';
+  try {
+    const raw = localStorage.getItem(ADMIN_LAST_SECTION_KEY);
+    if (raw && raw !== 'overview') {
+      savedLabel = raw.replace('premium-', '').replace(/_/g, ' ');
+    }
+  } catch {
+    // ignore
+  }
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('preview') === '1') {
+      try {
+        sessionStorage.setItem(ADMIN_PREVIEW_SESSION_KEY, '1');
+      } catch {
+        // ignore
+      }
+      return;
+    }
+
+    if (checkingAdminSession || !admin || !adminToken) return;
+
+    try {
+      const inWorkspace = localStorage.getItem(ADMIN_WORKSPACE_KEY) === '1';
+      const browsingStorefront = sessionStorage.getItem(ADMIN_PREVIEW_SESSION_KEY) === '1';
+      if (inWorkspace && !browsingStorefront && location.pathname === '/') {
+        navigate(savedAdminPath, { replace: true });
+      }
+    } catch {
+      // ignore
+    }
+  }, [
+    admin,
+    adminToken,
+    checkingAdminSession,
+    location.pathname,
+    location.search,
+    navigate,
+    savedAdminPath,
+  ]);
+
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#111111]">
+      {admin && adminToken && (
+        <div className="bg-[#111111] text-white text-xs px-4 py-2 flex items-center justify-between gap-3 border-b border-white/10">
+          <span className="truncate text-neutral-300">
+            Signed in as <strong className="text-white">{admin.name}</strong> ({admin.role})
+          </span>
+          <Link
+            to={savedAdminPath}
+            className="px-3 py-1 rounded bg-[#D4145A] hover:bg-[#B0104A] text-white font-semibold whitespace-nowrap capitalize"
+          >
+            Return to Admin ({savedLabel})
+          </Link>
+        </div>
+      )}
       <StoreHeader />
       <main className="flex-1">
         <Suspense fallback={<RouteFallback />}>{children}</Suspense>
@@ -84,6 +151,7 @@ export default function App() {
             {/* Protected Admin Dashboard Routes */}
             <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/admin/:section" element={<AdminDashboard />} />
+            <Route path="/admin/*" element={<AdminDashboard />} />
 
             {/* Public Storefront Routes */}
             <Route

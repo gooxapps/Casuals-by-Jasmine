@@ -56,7 +56,9 @@ interface StoreContextValue {
 
   admin: AdminUser | null;
   adminToken: string | null;
+  checkingAdminSession: boolean;
   setAdminSession: (token: string | null, user: AdminUser | null) => void;
+  logoutAdmin: () => Promise<void>;
 
   toast: ToastState | null;
   showToast: (message: string, type?: 'success' | 'error' | 'info') => void;
@@ -67,6 +69,23 @@ const StoreContext = createContext<StoreContextValue | null>(null);
 const CART_STORAGE_KEY = 'cbj_cart_v1';
 const GUEST_WISHLIST_KEY = 'cbj_wishlist_v1';
 const STOREFRONT_CACHE_KEY = 'cbj_storefront_v1';
+export const ADMIN_WORKSPACE_KEY = 'cbj_admin_in_workspace';
+export const ADMIN_LAST_SECTION_KEY = 'cbj_admin_last_section';
+export const ADMIN_PREVIEW_SESSION_KEY = 'cbj_admin_browsing_storefront';
+export const ADMIN_PRODUCT_DRAFT_KEY = 'cbj_admin_product_draft_v1';
+export const ADMIN_COLLECTION_DRAFT_KEY = 'cbj_admin_collection_draft_v1';
+
+export function getSavedAdminPath(): string {
+  try {
+    const saved = localStorage.getItem(ADMIN_LAST_SECTION_KEY);
+    if (saved && saved !== 'overview') {
+      return `/admin/${saved}`;
+    }
+  } catch {
+    // ignore storage access issues
+  }
+  return '/admin';
+}
 
 const EMPTY_STOREFRONT: StorefrontState = {
   settings: null,
@@ -124,6 +143,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [customerToken, setCustomerToken] = useState<string | null>(null);
   const [admin, setAdmin] = useState<AdminUser | null>(null);
   const [adminToken, setAdminToken] = useState<string | null>(null);
+  const [checkingAdminSession, setCheckingAdminSession] = useState(true);
 
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -137,7 +157,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const refreshStorefront = useCallback(async () => {
     try {
-      const res = await fetch('/api/storefront');
+      const res = await fetch('/api/storefront', { cache: 'no-store' });
       if (!res.ok) return;
       const data = await res.json();
       const nextState: StorefrontState = {
@@ -166,6 +186,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refreshStorefront();
   }, [refreshStorefront]);
+
+  // Restore persistent HttpOnly cookie admin session on mount / reload / app reopen
+  useEffect(() => {
+    let active = true;
+    fetch('/api/admin/session', {
+      credentials: 'include',
+      cache: 'no-store',
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active) return;
+        if (data?.authenticated && data.admin && data.token) {
+          setAdmin(data.admin);
+          setAdminToken(data.token);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setCheckingAdminSession(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -211,7 +255,42 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const setAdminSession = useCallback((token: string | null, user: AdminUser | null) => {
     setAdminToken(token);
     setAdmin(user);
+    try {
+      if (token && user) {
+        localStorage.setItem(ADMIN_WORKSPACE_KEY, '1');
+      } else {
+        localStorage.removeItem(ADMIN_WORKSPACE_KEY);
+      }
+    } catch {
+      // ignore storage access errors
+    }
   }, []);
+
+  const logoutAdmin = useCallback(async () => {
+    try {
+      await fetch('/api/admin/logout', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest',
+          ...(adminToken ? { Authorization: `Bearer ${adminToken}` } : {}),
+        },
+      });
+    } catch {
+      // ignore network errors during logout
+    }
+    setAdminToken(null);
+    setAdmin(null);
+    try {
+      localStorage.removeItem(ADMIN_WORKSPACE_KEY);
+      localStorage.removeItem(ADMIN_LAST_SECTION_KEY);
+      localStorage.removeItem(ADMIN_PRODUCT_DRAFT_KEY);
+      localStorage.removeItem(ADMIN_COLLECTION_DRAFT_KEY);
+      sessionStorage.removeItem(ADMIN_PREVIEW_SESSION_KEY);
+    } catch {
+      // ignore
+    }
+  }, [adminToken]);
 
   const addToCart = useCallback(
     (item: CartItem) => {
@@ -320,7 +399,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setCustomerSession,
         admin,
         adminToken,
+        checkingAdminSession,
         setAdminSession,
+        logoutAdmin,
         toast,
         showToast,
       }}

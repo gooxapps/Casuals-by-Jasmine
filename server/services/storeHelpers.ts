@@ -21,7 +21,11 @@ export function sanitizeSlug(input: string): string {
 export function isSafeUrl(url: string): boolean {
   if (!url) return true;
   if (url.startsWith('/')) return true;
-  if (/^data:image\/(png|jpeg|jpg|webp|gif|avif|bmp|x-icon);base64,[A-Za-z0-9+/=]+$/i.test(url)) {
+  if (
+    /^data:image\/(png|jpeg|jpg|pjpeg|jfif|webp|gif|avif|bmp|x-ms-bmp|x-icon|vnd\.microsoft\.icon|tiff|heic|heif);base64,[A-Za-z0-9+/=]+$/i.test(
+      url
+    )
+  ) {
     return true;
   }
   try {

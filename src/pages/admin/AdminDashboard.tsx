@@ -34,7 +34,12 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useStore } from '../../context/StoreContext';
+import {
+  ADMIN_LAST_SECTION_KEY,
+  ADMIN_PREVIEW_SESSION_KEY,
+  ADMIN_WORKSPACE_KEY,
+  useStore,
+} from '../../context/StoreContext';
 import type { PremiumEntitlement } from '../../types/store';
 import {
   EmailAutomationPreview,
@@ -99,7 +104,15 @@ const PREMIUM_NAV_ICONS: Record<string, any> = {
 export function AdminDashboard() {
   const { section } = useParams();
   const navigate = useNavigate();
-  const { admin, adminToken, setAdminSession, storefront, showToast } = useStore();
+  const {
+    admin,
+    adminToken,
+    checkingAdminSession,
+    setAdminSession,
+    logoutAdmin,
+    storefront,
+    showToast,
+  } = useStore();
 
   const activeTab = section || 'overview';
   const [needsSetup, setNeedsSetup] = useState(false);
@@ -113,8 +126,39 @@ export function AdminDashboard() {
   const [password, setPassword] = useState('');
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
+  // Returning to /admin clears storefront preview mode so reopening the app returns to admin
   useEffect(() => {
-    fetch('/api/admin/bootstrap-status')
+    try {
+      sessionStorage.removeItem(ADMIN_PREVIEW_SESSION_KEY);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  // Restore last active section when landing on /admin without a specific :section
+  useEffect(() => {
+    if (checkingAdminSession || !admin || !adminToken) return;
+    if (!section) {
+      try {
+        const saved = localStorage.getItem(ADMIN_LAST_SECTION_KEY);
+        if (saved && saved !== 'overview') {
+          navigate(`/admin/${saved}`, { replace: true });
+          return;
+        }
+      } catch {
+        // ignore
+      }
+    }
+    try {
+      localStorage.setItem(ADMIN_LAST_SECTION_KEY, activeTab);
+      localStorage.setItem(ADMIN_WORKSPACE_KEY, '1');
+    } catch {
+      // ignore
+    }
+  }, [section, activeTab, admin, adminToken, checkingAdminSession, navigate]);
+
+  useEffect(() => {
+    fetch('/api/admin/bootstrap-status', { credentials: 'include' })
       .then((r) => r.json())
       .then((d) => setNeedsSetup(Boolean(d.needsSetup)))
       .catch(() => {})
@@ -124,6 +168,7 @@ export function AdminDashboard() {
   useEffect(() => {
     if (!adminToken) return;
     fetch('/api/admin/entitlements', {
+      credentials: 'include',
       headers: { Authorization: `Bearer ${adminToken}` },
     })
       .then((r) => (r.ok ? r.json() : null))
@@ -137,7 +182,11 @@ export function AdminDashboard() {
     try {
       const res = await fetch('/api/admin/bootstrap', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
         body: JSON.stringify({ name, email, password }),
       });
       const data = await res.json();
@@ -159,7 +208,11 @@ export function AdminDashboard() {
     try {
       const res = await fetch('/api/admin/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
         body: JSON.stringify({ email, password }),
       });
       const data = await res.json();
@@ -176,13 +229,19 @@ export function AdminDashboard() {
 
   const goTab = (key: string) => {
     setMobileSidebarOpen(false);
+    try {
+      localStorage.setItem(ADMIN_LAST_SECTION_KEY, key);
+      localStorage.setItem(ADMIN_WORKSPACE_KEY, '1');
+    } catch {
+      // ignore
+    }
     navigate(key === 'overview' ? '/admin' : `/admin/${key}`);
   };
 
-  if (checkingBootstrap) {
+  if (checkingBootstrap || checkingAdminSession) {
     return (
       <div className="min-h-screen bg-[#111111] text-white flex items-center justify-center text-sm">
-        Checking CBJ Admin security status...
+        Restoring CBJ Admin session...
       </div>
     );
   }
@@ -259,7 +318,7 @@ export function AdminDashboard() {
           </form>
 
           <div className="text-center pt-2 border-t border-black/8">
-            <Link to="/" className="text-xs font-semibold text-neutral-500 hover:text-[#D4145A]">
+            <Link to="/?preview=1" className="text-xs font-semibold text-neutral-500 hover:text-[#D4145A]">
               ← Return to CBJ Storefront
             </Link>
           </div>
@@ -422,7 +481,7 @@ export function AdminDashboard() {
         <div className="p-3 border-t border-white/10">
           <button
             type="button"
-            onClick={() => setAdminSession(null, null)}
+            onClick={() => void logoutAdmin()}
             className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-neutral-300 hover:bg-white/8 hover:text-white"
           >
             <LogOut className="w-4 h-4" />
@@ -460,8 +519,7 @@ export function AdminDashboard() {
 
           <div className="flex items-center gap-3">
             <Link
-              to="/"
-              target="_blank"
+              to="/?preview=1"
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-[#D4145A]/30 text-[#D4145A] hover:bg-[#FFF1F6] text-xs font-semibold whitespace-nowrap"
             >
               <span>View Website</span>

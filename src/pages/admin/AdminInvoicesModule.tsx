@@ -95,6 +95,7 @@ export function AdminInvoicesModule() {
   });
 
   const loadInvoices = async () => {
+    if (!adminToken) return;
     setLoading(true);
     try {
       const params = new URLSearchParams();
@@ -102,6 +103,7 @@ export function AdminInvoicesModule() {
       if (statusFilter) params.set('status', statusFilter);
       if (sourceFilter) params.set('source', sourceFilter);
       const res = await fetch(`/api/admin/invoices?${params.toString()}`, {
+        credentials: 'include',
         headers: { Authorization: `Bearer ${adminToken}` },
       });
       if (res.ok) {
@@ -116,7 +118,7 @@ export function AdminInvoicesModule() {
 
   useEffect(() => {
     loadInvoices();
-  }, [q, statusFilter, sourceFilter]);
+  }, [q, statusFilter, sourceFilter, adminToken]);
 
   useEffect(() => {
     fetch('/api/admin/products', { headers: { Authorization: `Bearer ${adminToken}` } })

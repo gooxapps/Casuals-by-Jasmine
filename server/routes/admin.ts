@@ -6,10 +6,15 @@ import { Router } from 'express';
 import { asBool, db, withTransaction } from '../db/client.ts';
 import { hashPassword, verifyPassword } from '../db/seed.ts';
 import {
+  clearAdminSessionCookie,
+  createAdminSessionRecord,
+  extractAdminTokenFromRequest,
   rateLimit,
   recordAuditLog,
   requireAdmin,
-  signAuthToken,
+  resolveAdminFromRequest,
+  revokeAdminSessionToken,
+  setAdminSessionCookie,
   type RequestWithAuth,
 } from '../auth.ts';
 import {
@@ -29,6 +34,13 @@ export const adminRouter = Router();
 
 adminRouter.use((req, res, next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
+    const origJson = res.json.bind(res);
+    res.json = ((body: any) => {
+      if (res.statusCode < 400) {
+        invalidateStorefrontCache();
+      }
+      return origJson(body);
+    }) as any;
     res.on('finish', () => {
       if (res.statusCode < 400) {
         invalidateStorefrontCache();
@@ -93,17 +105,100 @@ const MIME_BY_EXT: Record<string, string> = {
   '.svg': 'image/svg+xml',
 };
 
+function detectImageFormatFromBuffer(buf: Buffer): { ext: string; mime: string } | null {
+  if (!buf || buf.length < 4) return null;
+  // JPEG
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return { ext: '.jpg', mime: 'image/jpeg' };
+  }
+  // PNG
+  if (
+    buf.length >= 8 &&
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a
+  ) {
+    return { ext: '.png', mime: 'image/png' };
+  }
+  // GIF
+  const head6 = buf.subarray(0, 6).toString('ascii');
+  if (head6 === 'GIF87a' || head6 === 'GIF89a') {
+    return { ext: '.gif', mime: 'image/gif' };
+  }
+  // WEBP
+  if (
+    buf.length >= 12 &&
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return { ext: '.webp', mime: 'image/webp' };
+  }
+  // BMP
+  if (buf[0] === 0x42 && buf[1] === 0x4d) {
+    return { ext: '.bmp', mime: 'image/bmp' };
+  }
+  // ICO / CUR
+  if (buf[0] === 0x00 && buf[1] === 0x00 && (buf[2] === 0x01 || buf[2] === 0x02) && buf[3] === 0x00) {
+    return { ext: '.ico', mime: 'image/x-icon' };
+  }
+  // TIFF
+  if (
+    (buf[0] === 0x49 && buf[1] === 0x49 && buf[2] === 0x2a && buf[3] === 0x00) ||
+    (buf[0] === 0x4d && buf[1] === 0x4d && buf[2] === 0x00 && buf[3] === 0x2a)
+  ) {
+    return { ext: '.tiff', mime: 'image/tiff' };
+  }
+  // ISO BMFF (AVIF / HEIC / HEIF)
+  if (buf.length >= 12 && buf.subarray(4, 8).toString('ascii') === 'ftyp') {
+    const brandWindow = buf.subarray(8, Math.min(buf.length, 32)).toString('ascii').toLowerCase();
+    if (brandWindow.includes('avif') || brandWindow.includes('avis')) {
+      return { ext: '.avif', mime: 'image/avif' };
+    }
+    if (
+      brandWindow.includes('heic') ||
+      brandWindow.includes('heix') ||
+      brandWindow.includes('hevc') ||
+      brandWindow.includes('hevx')
+    ) {
+      return { ext: '.heic', mime: 'image/heic' };
+    }
+    if (brandWindow.includes('mif1') || brandWindow.includes('msf1') || brandWindow.includes('heif')) {
+      return { ext: '.heif', mime: 'image/heif' };
+    }
+  }
+  // SVG
+  const textHead = buf.subarray(0, Math.min(buf.length, 512)).toString('utf-8').replace(/^\uFEFF/, '').trimStart().toLowerCase();
+  if (textHead.startsWith('<svg') || (textHead.startsWith('<?xml') && textHead.includes('<svg'))) {
+    return { ext: '.svg', mime: 'image/svg+xml' };
+  }
+  return null;
+}
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 25 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     const mime = String(file.mimetype || '').toLowerCase();
     const ext = path.extname(file.originalname || '').toLowerCase();
-    if (mime.startsWith('image/') || ALLOWED_EXT.has(ext)) {
+    if (
+      mime.startsWith('image/') ||
+      ALLOWED_EXT.has(ext) ||
+      mime === '' ||
+      mime === 'application/octet-stream'
+    ) {
       cb(null, true);
       return;
     }
-    cb(new Error('Please choose a valid image file (JPG, PNG, WebP, GIF, AVIF, SVG, HEIC, BMP, or ICO).'));
+    cb(
+      new Error(
+        'Please choose a valid image file (JPG, PNG, WebP, GIF, AVIF, SVG, HEIC, HEIF, TIFF, BMP, or ICO).'
+      )
+    );
   },
 });
 
@@ -190,10 +285,8 @@ adminRouter.post(
         ipAddress: req.ip || '',
       });
 
-      const token = signAuthToken(
-        { sub: id, email, scope: 'admin', role: 'Super Admin' },
-        24 * 3600
-      );
+      const token = await createAdminSessionRecord(id);
+      setAdminSessionCookie(res, token, req);
       res.status(201).json({
         token,
         admin: { id, email, name, role: 'Super Admin', is_active: true },
@@ -223,10 +316,8 @@ adminRouter.post(
       }
 
       await db.execute('UPDATE admin_users SET last_login_at = NOW() WHERE id = $1', [user.id]);
-      const token = signAuthToken(
-        { sub: user.id, email: user.email, scope: 'admin', role: user.role },
-        24 * 3600
-      );
+      const token = await createAdminSessionRecord(user.id);
+      setAdminSessionCookie(res, token, req);
 
       await recordAuditLog({
         actorType: 'admin',
@@ -253,6 +344,49 @@ adminRouter.post(
     }
   }
 );
+
+adminRouter.get('/session', async (req, res) => {
+  try {
+    const resolved = await resolveAdminFromRequest(req);
+    if (!resolved) {
+      res.json({ authenticated: false, admin: null, token: null });
+      return;
+    }
+    // Keep persistent cookie fresh whenever the admin returns
+    setAdminSessionCookie(res, resolved.token, req);
+    res.json({
+      authenticated: true,
+      admin: { ...resolved.admin, is_active: true },
+      token: resolved.token,
+    });
+  } catch {
+    res.json({ authenticated: false, admin: null, token: null });
+  }
+});
+
+adminRouter.post('/logout', async (req, res) => {
+  try {
+    const resolved = await resolveAdminFromRequest(req);
+    const extracted = extractAdminTokenFromRequest(req);
+    if (extracted?.token) {
+      await revokeAdminSessionToken(extracted.token);
+    }
+    if (resolved) {
+      await recordAuditLog({
+        actorType: 'admin',
+        actorId: resolved.admin.id,
+        actorEmail: resolved.admin.email,
+        action: 'ADMIN_LOGOUT',
+        resourceType: 'admin_user',
+        resourceId: resolved.admin.id,
+        ipAddress: req.ip || '',
+      }).catch(() => {});
+    }
+  } finally {
+    clearAdminSessionCookie(res, req);
+    res.json({ ok: true });
+  }
+});
 
 adminRouter.get('/me', requireAdmin(ALL_ROLES), (req: RequestWithAuth, res) => {
   res.json({ admin: req.adminUser });
@@ -358,6 +492,17 @@ adminRouter.post('/products', requireAdmin(PRODUCT_ROLES), async (req: RequestWi
     const priceCents = Math.round(Number(b.price_cents));
     if (!name || !sku || !Number.isFinite(priceCents) || priceCents < 0) {
       res.status(400).json({ error: 'Product name, SKU, and valid CAD price are required.' });
+      return;
+    }
+
+    const existingSku = await db.queryOne<{ id: string }>(
+      'SELECT id FROM products WHERE sku = $1',
+      [sku]
+    );
+    if (existingSku) {
+      res.status(409).json({
+        error: `A product with SKU "${sku}" already exists. Please use a unique SKU or edit the existing product.`,
+      });
       return;
     }
 
@@ -1774,16 +1919,30 @@ adminRouter.post(
         return;
       }
 
+      let fileBuffer = req.file.buffer;
+      const detected = detectImageFormatFromBuffer(fileBuffer);
       const rawMime = String(req.file.mimetype || '').toLowerCase();
       const origExt = path.extname(req.file.originalname || '').toLowerCase();
+
+      if (!detected && !rawMime.startsWith('image/') && !ALLOWED_EXT.has(origExt)) {
+        res.status(400).json({
+          error:
+            'The selected file does not appear to be a supported image (JPG, PNG, WebP, GIF, AVIF, SVG, HEIC, HEIF, TIFF, BMP, or ICO).',
+        });
+        return;
+      }
+
       const ext =
+        detected?.ext ||
         EXT_MAP[rawMime] ||
         (ALLOWED_EXT.has(origExt) ? origExt : '') ||
-        (rawMime.startsWith('image/') ? `.${rawMime.split('/')[1].replace(/[^a-z0-9]/g, '') || 'png'}` : '.jpg');
+        (rawMime.startsWith('image/') ? `.${rawMime.split('/')[1].replace(/[^a-z0-9]/g, '') || 'jpg'}` : '.jpg');
       const resolvedMime =
-        (rawMime.startsWith('image/') ? rawMime : '') || MIME_BY_EXT[ext] || 'image/jpeg';
+        detected?.mime ||
+        (rawMime.startsWith('image/') ? rawMime : '') ||
+        MIME_BY_EXT[ext] ||
+        'image/jpeg';
 
-      let fileBuffer = req.file.buffer;
       if (ext === '.svg' || resolvedMime === 'image/svg+xml') {
         const sanitizedSvg = fileBuffer
           .toString('utf-8')
@@ -1827,24 +1986,28 @@ adminRouter.post(
           url = `/uploads/${uniqueName}`;
         } catch (fsErr: any) {
           // Graceful fallback if deployed on a read-only FS without BLOB_READ_WRITE_TOKEN
-          if (fileBuffer.length <= 2 * 1024 * 1024 && resolvedMime !== 'image/svg+xml') {
+          if (fileBuffer.length <= 3.5 * 1024 * 1024 && resolvedMime !== 'image/svg+xml') {
             url = `data:${resolvedMime};base64,${fileBuffer.toString('base64')}`;
           } else {
             throw new Error(
-              fsErr?.message || 'Storage is read-only. Configure BLOB_READ_WRITE_TOKEN or upload an image under 2MB.'
+              fsErr?.message ||
+                'Storage is read-only. Configure BLOB_READ_WRITE_TOKEN or upload an image under 3.5MB.'
             );
           }
         }
       }
 
       const id = `med_${crypto.randomUUID()}`;
-      const altText = String(req.body?.alt_text || req.file.originalname).trim();
+      const origName = req.file.originalname && req.file.originalname !== 'blob'
+        ? req.file.originalname
+        : uniqueName;
+      const altText = String(req.body?.alt_text || origName).trim();
       const folder = String(req.body?.folder || 'uploads').trim();
 
       await db.execute(
         `INSERT INTO media_assets (id, filename, url, mime_type, size_bytes, alt_text, folder)
          VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-        [id, req.file.originalname, url, resolvedMime, fileBuffer.length, altText, folder]
+        [id, origName, url, resolvedMime, fileBuffer.length, altText, folder]
       );
 
       const created = await db.queryOne<any>('SELECT * FROM media_assets WHERE id = $1', [id]);

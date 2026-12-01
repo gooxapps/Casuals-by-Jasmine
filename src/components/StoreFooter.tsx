@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Clock, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
-import { useStore } from '../context/StoreContext';
+import { getSavedAdminPath, useStore } from '../context/StoreContext';
 import { SafeImage } from './SafeImage';
 
 export function StoreFooter() {
@@ -174,7 +174,10 @@ export function StoreFooter() {
                 </Link>
               </li>
               <li>
-                <Link to="/admin" className="text-neutral-400 hover:text-white transition-colors">
+                <Link
+                  to={getSavedAdminPath()}
+                  className="text-neutral-400 hover:text-white transition-colors"
+                >
                   Admin Portal
                 </Link>
               </li>

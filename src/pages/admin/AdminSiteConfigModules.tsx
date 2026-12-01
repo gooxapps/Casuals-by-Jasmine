@@ -715,7 +715,9 @@ export function AdminPagesModule() {
   const [editing, setEditing] = useState<any | null>(null);
 
   const load = async () => {
+    if (!adminToken) return;
     const res = await fetch('/api/admin/pages', {
+      credentials: 'include',
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     if (res.ok) setPages((await res.json()).pages || []);
@@ -723,7 +725,7 @@ export function AdminPagesModule() {
 
   useEffect(() => {
     load();
-  }, []);
+  }, [adminToken]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1605,9 +1607,16 @@ export function AdminUsersModule() {
   });
 
   const load = async () => {
+    if (!adminToken) return;
     const [uRes, lRes] = await Promise.all([
-      fetch('/api/admin/users', { headers: { Authorization: `Bearer ${adminToken}` } }),
-      fetch('/api/admin/audit-logs', { headers: { Authorization: `Bearer ${adminToken}` } }),
+      fetch('/api/admin/users', {
+        credentials: 'include',
+        headers: { Authorization: `Bearer ${adminToken}` },
+      }),
+      fetch('/api/admin/audit-logs', {
+        credentials: 'include',
+        headers: { Authorization: `Bearer ${adminToken}` },
+      }),
     ]);
     if (uRes.ok) setUsers((await uRes.json()).users || []);
     if (lRes.ok) setLogs((await lRes.json()).logs || []);
@@ -1615,7 +1624,7 @@ export function AdminUsersModule() {
 
   useEffect(() => {
     load();
-  }, []);
+  }, [adminToken]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();

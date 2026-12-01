@@ -10,11 +10,15 @@ import {
 } from 'lucide-react';
 import type { Collection, MediaAsset, Product } from '../../types/store';
 import { centsToInputDollars, dollarsToCents, formatCAD } from '../../utils/currency';
-import { useStore } from '../../context/StoreContext';
+import {
+  ADMIN_COLLECTION_DRAFT_KEY,
+  ADMIN_PRODUCT_DRAFT_KEY,
+  useStore,
+} from '../../context/StoreContext';
 import { SafeImage } from '../../components/SafeImage';
 import { uploadAdminImage } from '../../utils/uploadMedia';
 
-const IMAGE_ACCEPT = 'image/*,.heic,.heif,.avif,.svg,.bmp,.ico,.tiff,.tif,.jfif';
+const IMAGE_ACCEPT = 'image/*,.jpg,.jpeg,.jfif,.png,.webp,.gif,.avif,.svg,.bmp,.ico,.tiff,.tif,.heic,.heif';
 
 export function AdminMediaModule() {
   const { adminToken, showToast } = useStore();
@@ -26,7 +30,9 @@ export function AdminMediaModule() {
   const [isDragging, setIsDragging] = useState(false);
 
   const loadMedia = async () => {
+    if (!adminToken) return;
     const res = await fetch(`/api/admin/media?q=${encodeURIComponent(query)}`, {
+      credentials: 'include',
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     if (res.ok) {
@@ -37,7 +43,7 @@ export function AdminMediaModule() {
 
   useEffect(() => {
     loadMedia();
-  }, [query]);
+  }, [query, adminToken]);
 
   const uploadFiles = async (fileList: FileList | File[]) => {
     const files = Array.from(fileList || []);
@@ -275,15 +281,45 @@ export function AdminProductsModule() {
   const [products, setProducts] = useState<Product[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [media, setMedia] = useState<MediaAsset[]>([]);
-  const [editing, setEditing] = useState<any | null>(null);
+  const [editing, setEditing] = useState<any | null>(() => {
+    try {
+      const raw = localStorage.getItem(ADMIN_PRODUCT_DRAFT_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
   const [uploadingImages, setUploadingImages] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [customImageUrl, setCustomImageUrl] = useState('');
 
+  useEffect(() => {
+    try {
+      if (editing) {
+        localStorage.setItem(ADMIN_PRODUCT_DRAFT_KEY, JSON.stringify(editing));
+      } else {
+        localStorage.removeItem(ADMIN_PRODUCT_DRAFT_KEY);
+      }
+    } catch {
+      // ignore storage quota errors on very large drafts
+    }
+  }, [editing]);
+
   const loadAll = async () => {
+    if (!adminToken) return;
     const [pRes, cRes, mRes] = await Promise.all([
-      fetch('/api/admin/products', { headers: { Authorization: `Bearer ${adminToken}` } }),
-      fetch('/api/admin/collections', { headers: { Authorization: `Bearer ${adminToken}` } }),
-      fetch('/api/admin/media', { headers: { Authorization: `Bearer ${adminToken}` } }),
+      fetch('/api/admin/products', {
+        credentials: 'include',
+        headers: { Authorization: `Bearer ${adminToken}` },
+      }),
+      fetch('/api/admin/collections', {
+        credentials: 'include',
+        headers: { Authorization: `Bearer ${adminToken}` },
+      }),
+      fetch('/api/admin/media', {
+        credentials: 'include',
+        headers: { Authorization: `Bearer ${adminToken}` },
+      }),
     ]);
     if (pRes.ok) setProducts((await pRes.json()).products || []);
     if (cRes.ok) setCollections((await cRes.json()).collections || []);
@@ -292,7 +328,7 @@ export function AdminProductsModule() {
 
   useEffect(() => {
     loadAll();
-  }, []);
+  }, [adminToken]);
 
   const startNew = () => {
     setEditing({
@@ -346,43 +382,61 @@ export function AdminProductsModule() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editing) return;
-    const payload = {
-      name: editing.name,
-      sku: editing.sku,
-      description: editing.description,
-      price_cents: dollarsToCents(editing.priceDollars),
-      compare_at_cents: editing.compareDollars ? dollarsToCents(editing.compareDollars) : null,
-      is_featured: editing.is_featured,
-      is_best_seller: editing.is_best_seller,
-      is_gift_eligible: editing.is_gift_eligible,
-      is_published: editing.is_published,
-      seo_title: editing.seo_title,
-      seo_description: editing.seo_description,
-      images: editing.images,
-      collectionIds: editing.collectionIds,
-      variants: editing.variants,
-    };
-
-    const url = editing.id ? `/api/admin/products/${editing.id}` : '/api/admin/products';
-    const method = editing.id ? 'PUT' : 'POST';
-    const res = await fetch(url, {
-      method,
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${adminToken}`,
-      },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      showToast(data.error || 'Failed to save product', 'error');
+    if (!editing || saving) return;
+    if (uploadingImages) {
+      showToast('Please wait for product images to finish uploading.', 'info');
       return;
     }
-    showToast(editing.id ? 'Product updated.' : 'Product created.', 'success');
-    setEditing(null);
-    await loadAll();
-    await refreshStorefront();
+    setSaving(true);
+    try {
+      const payload = {
+        name: editing.name,
+        sku: editing.sku,
+        description: editing.description,
+        price_cents: dollarsToCents(editing.priceDollars),
+        compare_at_cents: editing.compareDollars ? dollarsToCents(editing.compareDollars) : null,
+        is_featured: editing.is_featured,
+        is_best_seller: editing.is_best_seller,
+        is_gift_eligible: editing.is_gift_eligible,
+        is_published: editing.is_published,
+        seo_title: editing.seo_title,
+        seo_description: editing.seo_description,
+        images: editing.images,
+        collectionIds: editing.collectionIds,
+        variants: editing.variants,
+      };
+
+      const url = editing.id ? `/api/admin/products/${editing.id}` : '/api/admin/products';
+      const method = editing.id ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || 'Failed to save product', 'error');
+        return;
+      }
+      showToast(editing.id ? 'Product updated and synced.' : 'Product saved and synced.', 'success');
+      try {
+        localStorage.removeItem(ADMIN_PRODUCT_DRAFT_KEY);
+      } catch {
+        // ignore
+      }
+      setEditing(null);
+      await loadAll();
+      await refreshStorefront();
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to save product', 'error');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleDelete = async (id: string) => {
@@ -820,9 +874,10 @@ export function AdminProductsModule() {
             </button>
             <button
               type="submit"
-              className="px-6 py-2 rounded-lg bg-[#D4145A] hover:bg-[#B0104A] text-white text-xs font-semibold"
+              disabled={saving || uploadingImages}
+              className="px-6 py-2 rounded-lg bg-[#D4145A] hover:bg-[#B0104A] disabled:opacity-60 text-white text-xs font-semibold"
             >
-              Save Product
+              {saving ? 'Saving...' : uploadingImages ? 'Uploading Photos...' : 'Save Product'}
             </button>
           </div>
         </form>
@@ -906,15 +961,38 @@ export function AdminCollectionsModule() {
   const { adminToken, refreshStorefront, showToast } = useStore();
   const [collections, setCollections] = useState<Collection[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
-  const [editing, setEditing] = useState<any | null>(null);
+  const [editing, setEditing] = useState<any | null>(() => {
+    try {
+      const raw = localStorage.getItem(ADMIN_COLLECTION_DRAFT_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (editing) {
+        localStorage.setItem(ADMIN_COLLECTION_DRAFT_KEY, JSON.stringify(editing));
+      } else {
+        localStorage.removeItem(ADMIN_COLLECTION_DRAFT_KEY);
+      }
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [editing]);
 
   const load = async () => {
+    if (!adminToken) return;
     const [cRes, pRes] = await Promise.all([
       fetch('/api/admin/collections', {
+        credentials: 'include',
         headers: { Authorization: `Bearer ${adminToken}` },
       }),
       fetch('/api/admin/products', {
+        credentials: 'include',
         headers: { Authorization: `Bearer ${adminToken}` },
       }),
     ]);
@@ -924,28 +1002,45 @@ export function AdminCollectionsModule() {
 
   useEffect(() => {
     load();
-  }, []);
+  }, [adminToken]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    const url = editing.id ? `/api/admin/collections/${editing.id}` : '/api/admin/collections';
-    const method = editing.id ? 'PUT' : 'POST';
-    const res = await fetch(url, {
-      method,
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${adminToken}`,
-      },
-      body: JSON.stringify(editing),
-    });
-    if (res.ok) {
-      showToast('Collection saved.', 'success');
-      setEditing(null);
-      await load();
-      await refreshStorefront();
-    } else {
-      const d = await res.json();
-      showToast(d.error || 'Failed to save', 'error');
+    if (!editing || saving) return;
+    if (uploadingCover) {
+      showToast('Please wait for cover image upload to complete.', 'info');
+      return;
+    }
+    setSaving(true);
+    try {
+      const url = editing.id ? `/api/admin/collections/${editing.id}` : '/api/admin/collections';
+      const method = editing.id ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify(editing),
+      });
+      if (res.ok) {
+        showToast('Collection saved and synced.', 'success');
+        try {
+          localStorage.removeItem(ADMIN_COLLECTION_DRAFT_KEY);
+        } catch {
+          // ignore
+        }
+        setEditing(null);
+        await load();
+        await refreshStorefront();
+      } else {
+        const d = await res.json();
+        showToast(d.error || 'Failed to save', 'error');
+      }
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -1188,7 +1283,9 @@ export function AdminInventoryModule() {
   const [reason, setReason] = useState('Studio Restock');
 
   const load = async () => {
+    if (!adminToken) return;
     const res = await fetch('/api/admin/inventory', {
+      credentials: 'include',
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     if (res.ok) {
@@ -1200,7 +1297,7 @@ export function AdminInventoryModule() {
 
   useEffect(() => {
     load();
-  }, []);
+  }, [adminToken]);
 
   const handleAdjust = async (e: React.FormEvent) => {
     e.preventDefault();
