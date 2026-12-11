@@ -48,22 +48,25 @@ final class StoreHelpers
 
     /**
      * @param array<string, mixed> $settings
-     * @return array{applicationId: string, locationId: string, accessToken: string, environment: string}
+     * @return array{applicationId: string, locationId: string, accessToken: string, webhookSignatureKey: string, environment: string}
      */
     public static function getEffectiveSquareCredentials(array $settings): array
     {
         $appIdCleared = Mappers::asBool($settings['square_application_id_cleared'] ?? false);
         $locIdCleared = Mappers::asBool($settings['square_location_id_cleared'] ?? false);
         $tokenCleared = Mappers::asBool($settings['square_access_token_cleared'] ?? false);
+        $webhookKeyCleared = Mappers::asBool($settings['square_webhook_signature_key_cleared'] ?? false);
 
         $dbAppId = trim((string) ($settings['square_application_id'] ?? ''));
         $dbLocId = trim((string) ($settings['square_location_id'] ?? ''));
         $dbToken = trim((string) ($settings['square_access_token'] ?? ''));
+        $dbWebhookKey = trim((string) ($settings['square_webhook_signature_key'] ?? ''));
         $dbEnv = strtolower(trim((string) ($settings['square_environment'] ?? '')));
 
         $applicationId = $appIdCleared ? '' : ($dbAppId !== '' ? $dbAppId : Env::get('SQUARE_APPLICATION_ID', 'sq0idp-u3VOYXwaRzvERP4uTb7LZA'));
-        $locationId = $locIdCleared ? '' : ($dbLocId !== '' ? $dbLocId : Env::get('SQUARE_LOCATION_ID', 'L9YE0DK6Q2NRS'));
+        $locationId = $locIdCleared ? '' : ($dbLocId !== '' ? $dbLocId : Env::get('SQUARE_LOCATION_ID', ''));
         $accessToken = $tokenCleared ? '' : ($dbToken !== '' ? $dbToken : Env::get('SQUARE_ACCESS_TOKEN', ''));
+        $webhookSignatureKey = $webhookKeyCleared ? '' : ($dbWebhookKey !== '' ? $dbWebhookKey : Env::get('SQUARE_WEBHOOK_SIGNATURE_KEY', ''));
         $envRaw = $dbEnv !== '' ? $dbEnv : strtolower(Env::get('SQUARE_ENVIRONMENT', 'production'));
         $environment = $envRaw === 'sandbox' ? 'sandbox' : 'production';
 
@@ -71,6 +74,7 @@ final class StoreHelpers
             'applicationId' => $applicationId,
             'locationId' => $locationId,
             'accessToken' => $accessToken,
+            'webhookSignatureKey' => $webhookSignatureKey,
             'environment' => $environment,
         ];
     }
@@ -86,15 +90,20 @@ final class StoreHelpers
         unset(
             $clone['square_access_token'],
             $clone['square_access_token_cleared'],
+            $clone['square_webhook_signature_key'],
+            $clone['square_webhook_signature_key_cleared'],
             $clone['square_application_id_cleared'],
             $clone['square_location_id_cleared'],
-            $clone['clear_square_access_token']
+            $clone['clear_square_access_token'],
+            $clone['clear_square_webhook_signature_key']
         );
         $clone['square_application_id'] = $creds['applicationId'];
         $clone['square_location_id'] = $creds['locationId'];
         $clone['square_environment'] = $creds['environment'];
         $clone['square_access_token_configured'] = $creds['accessToken'] !== '';
         $clone['square_access_token_masked'] = self::maskSecret($creds['accessToken']);
+        $clone['square_webhook_signature_key_configured'] = $creds['webhookSignatureKey'] !== '';
+        $clone['square_webhook_signature_key_masked'] = self::maskSecret($creds['webhookSignatureKey']);
         return $clone;
     }
 
@@ -113,7 +122,12 @@ final class StoreHelpers
             $clone['square_location_id_cleared'],
             $clone['clear_square_access_token'],
             $clone['square_access_token_configured'],
-            $clone['square_access_token_masked']
+            $clone['square_access_token_masked'],
+            $clone['square_webhook_signature_key'],
+            $clone['square_webhook_signature_key_cleared'],
+            $clone['clear_square_webhook_signature_key'],
+            $clone['square_webhook_signature_key_configured'],
+            $clone['square_webhook_signature_key_masked']
         );
         $clone['square_application_id'] = $creds['applicationId'];
         $clone['square_location_id'] = $creds['locationId'];
@@ -149,6 +163,9 @@ final class StoreHelpers
         $merged['square_environment'] = $creds['environment'];
         if (($merged['square_access_token'] ?? '') === '' && $creds['accessToken'] !== '') {
             $merged['square_access_token'] = $creds['accessToken'];
+        }
+        if (($merged['square_webhook_signature_key'] ?? '') === '' && $creds['webhookSignatureKey'] !== '') {
+            $merged['square_webhook_signature_key'] = $creds['webhookSignatureKey'];
         }
         return $merged;
     }
@@ -325,7 +342,7 @@ final class StoreHelpers
         if (is_array($chosenZone)) {
             $shippingMethodName = (string) ($chosenZone['method_name'] ?? 'Standard Shipping');
             $freeThresh = $chosenZone['free_threshold_cents'] ?? null;
-            if ($freeThresh !== null && $subtotalCents >= (int) $freeThresh) {
+            if ($freeThresh !== null && (int) $freeThresh > 0 && $subtotalCents >= (int) $freeThresh) {
                 $shippingCents = 0;
             } else {
                 $shippingCents = (int) ($chosenZone['rate_cents'] ?? 0);

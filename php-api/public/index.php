@@ -18,6 +18,7 @@ require_once __DIR__ . '/../src/Response.php';
 require_once __DIR__ . '/../src/Mappers.php';
 require_once __DIR__ . '/../src/Auth.php';
 require_once __DIR__ . '/../src/StoreHelpers.php';
+require_once __DIR__ . '/../src/SquareClient.php';
 require_once __DIR__ . '/../src/PdfInvoice.php';
 require_once __DIR__ . '/../src/Routes/PublicRoutes.php';
 require_once __DIR__ . '/../src/Routes/CustomerRoutes.php';
@@ -179,6 +180,15 @@ try {
     }
 
     // Checkout & Payment Webhook Routes
+    if ($method === 'POST' && $path === '/api/checkout') {
+        CheckoutRoutes::checkout();
+    }
+    if ($method === 'POST' && preg_match('#^/api/orders/([^/]+)/verify-square$#', $path, $m)) {
+        CheckoutRoutes::verifySquareOrder(rawurldecode($m[1]));
+    }
+    if ($method === 'POST' && preg_match('#^/api/orders/([^/]+)/retry-square$#', $path, $m)) {
+        CheckoutRoutes::retrySquareOrder(rawurldecode($m[1]));
+    }
     if ($method === 'POST' && $path === '/api/orders/whatsapp') {
         CheckoutRoutes::whatsappOrder();
     }
@@ -359,7 +369,7 @@ try {
     if ($method === 'GET' && $path === '/api/admin/settings') {
         AdminRoutes::getSettings();
     }
-    if ($method === 'GET' && $path === '/api/admin/square/verify') {
+    if (($method === 'GET' || $method === 'POST') && $path === '/api/admin/square/verify') {
         AdminRoutes::verifySquare();
     }
     if ($method === 'PUT' && $path === '/api/admin/settings') {

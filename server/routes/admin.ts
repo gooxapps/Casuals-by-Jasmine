@@ -1859,25 +1859,49 @@ adminRouter.get('/settings', requireAdmin(ALL_ROLES), async (_req, res) => {
     squareServerConfigured: Boolean(sqCreds.accessToken),
     squareLocationConfigured: Boolean(sqCreds.locationId),
     squareApplicationConfigured: Boolean(sqCreds.applicationId),
+    squareWebhookKeyConfigured: Boolean(sqCreds.webhookSignatureKey),
     subscribers,
   });
 });
 
-adminRouter.get('/square/verify', requireAdmin(['Super Admin', 'Store Manager']), async (_req, res) => {
+async function handleVerifySquareConnection(req: RequestWithAuth, res: any) {
   const settings = await getWebsiteSettings();
   const creds = getEffectiveSquareCredentials(settings);
+  const body = (req.method === 'POST' && req.body && typeof req.body === 'object') ? req.body : {};
+
+  const overrideEnv =
+    typeof body.square_environment === 'string' && body.square_environment.trim() !== ''
+      ? body.square_environment.trim()
+      : creds.environment;
+  const overrideToken =
+    typeof body.square_access_token === 'string' && body.square_access_token.trim() !== ''
+      ? body.square_access_token.trim()
+      : body.clear_square_access_token
+      ? ''
+      : creds.accessToken;
+  const overrideLoc =
+    body.square_location_id !== undefined
+      ? String(body.square_location_id || '').trim()
+      : creds.locationId;
+  const overrideAppId =
+    body.square_application_id !== undefined
+      ? String(body.square_application_id || '').trim()
+      : creds.applicationId;
+
   const result = await verifySquareLocationCad(true, {
-    applicationId: creds.applicationId,
-    locationId: creds.locationId,
-    environment: creds.environment,
-    accessToken: creds.accessToken,
+    applicationId: overrideAppId,
+    locationId: overrideLoc,
+    environment: overrideEnv,
+    accessToken: overrideToken,
   });
+
   res.json({
     ...result,
     ok: result.cadEligible,
-    environment: creds.environment,
-    location: result.locationName
+    environment: overrideEnv.toLowerCase() === 'sandbox' ? 'sandbox' : 'production',
+    location: result.locationName || result.locationId
       ? {
+          id: result.locationId,
           name: result.locationName,
           currency: result.currency,
           country: result.country,
@@ -1885,7 +1909,10 @@ adminRouter.get('/square/verify', requireAdmin(['Super Admin', 'Store Manager'])
         }
       : null,
   });
-});
+}
+
+adminRouter.get('/square/verify', requireAdmin(['Super Admin', 'Store Manager']), handleVerifySquareConnection);
+adminRouter.post('/square/verify', requireAdmin(['Super Admin', 'Store Manager']), handleVerifySquareConnection);
 
 adminRouter.put(
   '/settings',
@@ -1920,6 +1947,12 @@ adminRouter.put(
           ? incoming.square_access_token.trim()
           : '';
 
+      const clearWebhookKey = Boolean(incoming.clear_square_webhook_signature_key);
+      const newWebhookKeyInput =
+        typeof incoming.square_webhook_signature_key === 'string'
+          ? incoming.square_webhook_signature_key.trim()
+          : '';
+
       const merged: Record<string, any> = {
         ...current,
         ...incoming,
@@ -1936,6 +1969,9 @@ adminRouter.put(
       delete merged.square_access_token_configured;
       delete merged.square_access_token_masked;
       delete merged.clear_square_access_token;
+      delete merged.square_webhook_signature_key_configured;
+      delete merged.square_webhook_signature_key_masked;
+      delete merged.clear_square_webhook_signature_key;
 
       if (clearToken) {
         merged.square_access_token = '';
@@ -1945,6 +1981,16 @@ adminRouter.put(
         merged.square_access_token_cleared = false;
       } else if (current.square_access_token) {
         merged.square_access_token = current.square_access_token;
+      }
+
+      if (clearWebhookKey) {
+        merged.square_webhook_signature_key = '';
+        merged.square_webhook_signature_key_cleared = true;
+      } else if (newWebhookKeyInput !== '') {
+        merged.square_webhook_signature_key = newWebhookKeyInput;
+        merged.square_webhook_signature_key_cleared = false;
+      } else if (current.square_webhook_signature_key) {
+        merged.square_webhook_signature_key = current.square_webhook_signature_key;
       }
 
       const saved = await saveWebsiteSettings(merged as any);

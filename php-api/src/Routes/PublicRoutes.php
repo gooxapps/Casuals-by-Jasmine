@@ -12,7 +12,7 @@ final class PublicRoutes
 {
     public static function storefront(): void
     {
-        header('Cache-Control: public, max-age=15, stale-while-revalidate=60');
+        header('Cache-Control: no-store, no-cache, must-revalidate');
 
         $settings = StoreHelpers::getWebsiteSettings();
         $sections = StoreHelpers::getHomepageSections();

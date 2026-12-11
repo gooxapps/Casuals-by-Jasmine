@@ -150,6 +150,8 @@ CREATE TABLE IF NOT EXISTS orders (
   payment_method TEXT NOT NULL,
   payment_status TEXT NOT NULL,
   order_status TEXT NOT NULL,
+  square_payment_link_id TEXT,
+  square_order_id TEXT,
   internal_notes TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -490,7 +492,7 @@ export const DEFAULT_SETTINGS: WebsiteSettings = {
   flutterwave_public_key: process.env.FLUTTERWAVE_PUBLIC_KEY || '',
   square_enabled: true,
   square_application_id: process.env.SQUARE_APPLICATION_ID || 'sq0idp-u3VOYXwaRzvERP4uTb7LZA',
-  square_location_id: process.env.SQUARE_LOCATION_ID || 'L9YE0DK6Q2NRS',
+  square_location_id: process.env.SQUARE_LOCATION_ID || '',
   square_environment: process.env.SQUARE_ENVIRONMENT || 'production',
   bank_transfer_enabled: true,
   bank_transfer_label: 'Bank Transfer / Interac e-Transfer',
@@ -634,6 +636,8 @@ async function runInitializeDatabase(): Promise<void> {
     await execRawSchema(`
       DO $$
       BEGIN
+        ALTER TABLE orders ADD COLUMN IF NOT EXISTS square_payment_link_id TEXT;
+        ALTER TABLE orders ADD COLUMN IF NOT EXISTS square_order_id TEXT;
         ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_payment_method_check;
         ALTER TABLE orders ADD CONSTRAINT orders_payment_method_check
           CHECK (payment_method IN ('square', 'bank_transfer', 'pay_on_delivery', 'flutterwave', 'whatsapp', 'manual'));
@@ -642,6 +646,14 @@ async function runInitializeDatabase(): Promise<void> {
     `);
   } else {
     await execRawSchema(SQLITE_SCHEMA);
+    const cols = await db.query<{ name: string }>('PRAGMA table_info(orders)');
+    const colNames = new Set(cols.map((c) => c.name));
+    if (!colNames.has('square_payment_link_id')) {
+      await db.execute('ALTER TABLE orders ADD COLUMN square_payment_link_id TEXT');
+    }
+    if (!colNames.has('square_order_id')) {
+      await db.execute('ALTER TABLE orders ADD COLUMN square_order_id TEXT');
+    }
   }
 
   // Seed Website Settings if missing, or run one-time v2 payment & shipping defaults upgrade

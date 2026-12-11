@@ -251,7 +251,13 @@ function sanitizeSettingsRow(row: Record<string, any>): Record<string, any> | nu
     try {
       const parsed = JSON.parse(row.value_json);
       for (const k of Object.keys(parsed)) {
-        if (k.startsWith('_internal_') || k.toLowerCase().includes('secret') || k.toLowerCase().includes('access_token')) {
+        const lower = k.toLowerCase();
+        if (
+          k.startsWith('_internal_') ||
+          lower.includes('secret') ||
+          lower.includes('access_token') ||
+          lower.includes('webhook_signature_key')
+        ) {
           delete parsed[k];
         }
       }

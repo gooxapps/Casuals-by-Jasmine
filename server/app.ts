@@ -46,7 +46,14 @@ export async function createApiApp(): Promise<Express> {
   const app = express();
   app.set('trust proxy', 1);
   app.use(gzipJsonMiddleware);
-  app.use(express.json({ limit: '10mb' }));
+  app.use(
+    express.json({
+      limit: '10mb',
+      verify: (req: any, _res, buf) => {
+        req.rawBody = buf.toString('utf8');
+      },
+    })
+  );
 
   // Serve locally uploaded media in non-serverless environments
   const uploadsDir = path.resolve(process.cwd(), 'public', 'uploads');

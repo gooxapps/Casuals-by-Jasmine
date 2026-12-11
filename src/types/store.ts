@@ -212,6 +212,10 @@ export interface WebsiteSettings {
   square_access_token_masked?: string;
   square_access_token?: string;
   clear_square_access_token?: boolean;
+  square_webhook_signature_key_configured?: boolean;
+  square_webhook_signature_key_masked?: string;
+  square_webhook_signature_key?: string;
+  clear_square_webhook_signature_key?: boolean;
   bank_transfer_enabled: boolean;
   bank_transfer_label: string;
   bank_name: string;
@@ -267,6 +271,8 @@ export interface OrderRecord {
   payment_method: 'square' | 'bank_transfer' | 'pay_on_delivery' | 'whatsapp' | 'manual' | 'flutterwave';
   payment_status: PaymentStatus;
   order_status: OrderStatus;
+  square_payment_link_id?: string | null;
+  square_order_id?: string | null;
   internal_notes: string;
   items?: OrderItemRecord[];
   created_at: string;

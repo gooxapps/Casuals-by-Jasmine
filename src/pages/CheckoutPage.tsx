@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  AlertCircle,
   Banknote,
   Building2,
   CheckCircle2,
   CreditCard,
+  ExternalLink,
   Lock,
   MessageCircle,
   ShieldCheck,
@@ -21,13 +21,10 @@ type CheckoutMethod = 'square' | 'bank_transfer' | 'pay_on_delivery' | 'whatsapp
 export function CheckoutPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { cart, storefront, customer, clearCart, showToast } = useStore();
+  const { cart, storefront, customer, clearCart, refreshStorefront, showToast } = useStore();
   const settings = storefront.settings;
 
   const squareEnabled = settings ? settings.square_enabled !== false : true;
-  const squareReady = Boolean(
-    squareEnabled && settings?.square_application_id && settings?.square_location_id
-  );
   const bankTransferEnabled = Boolean(settings?.bank_transfer_enabled);
   const payOnDeliveryEnabled = Boolean(settings?.pay_on_delivery_enabled);
   const whatsappEnabled = settings ? settings.whatsapp_enabled !== false : true;
@@ -71,10 +68,6 @@ export function CheckoutPage() {
   const [quote, setQuote] = useState<any>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const cardInstanceRef = useRef<any>(null);
-  const [cardMounted, setCardMounted] = useState(false);
-  const [squareSdkError, setSquareSdkError] = useState('');
-
   // WhatsApp Created Pending Order State
   const [whatsappResult, setWhatsappResult] = useState<{
     orderReference: string;
@@ -85,113 +78,16 @@ export function CheckoutPage() {
   } | null>(null);
 
   useEffect(() => {
+    refreshStorefront();
+  }, [refreshStorefront]);
+
+  useEffect(() => {
     if (customer) {
       setCustomerName((prev) => prev || customer.full_name);
       setCustomerEmail((prev) => prev || customer.email);
       setCustomerPhone((prev) => prev || customer.phone);
     }
   }, [customer]);
-
-  useEffect(() => {
-    if (checkoutMethod !== 'square' || !squareReady) {
-      setCardMounted(false);
-      setSquareSdkError('');
-      return;
-    }
-
-    let cancelled = false;
-    setCardMounted(false);
-    setSquareSdkError('');
-
-    const scriptId = 'square-web-payments-sdk';
-    const isProd = (settings?.square_environment || 'production') === 'production';
-    const scriptSrc = isProd
-      ? 'https://web.squarecdn.com/v1/square.js'
-      : 'https://sandbox.web.squarecdn.com/v1/square.js';
-
-    const destroyExistingCard = async () => {
-      if (cardInstanceRef.current) {
-        try {
-          await cardInstanceRef.current.destroy();
-        } catch {
-          // ignore cleanup errors
-        }
-        cardInstanceRef.current = null;
-      }
-      const container = document.getElementById('card-container');
-      if (container) {
-        container.innerHTML = '';
-      }
-    };
-
-    const initCard = async () => {
-      try {
-        await destroyExistingCard();
-        if (cancelled) return;
-        if (!(window as any).Square || !settings?.square_application_id || !settings?.square_location_id) {
-          setSquareSdkError('Square payment form could not be initialized.');
-          return;
-        }
-        const payments = (window as any).Square.payments(
-          settings.square_application_id.trim(),
-          settings.square_location_id.trim()
-        );
-        const card = await payments.card();
-        if (cancelled) {
-          try {
-            await card.destroy();
-          } catch {
-            // ignore
-          }
-          return;
-        }
-        await card.attach('#card-container');
-        cardInstanceRef.current = card;
-        setCardMounted(true);
-      } catch (err: any) {
-        if (!cancelled) {
-          setSquareSdkError(err?.message || 'Unable to load card payment form.');
-        }
-      }
-    };
-
-    const existingScript = document.getElementById(scriptId) as HTMLScriptElement | null;
-    if (existingScript && existingScript.src !== scriptSrc) {
-      existingScript.remove();
-    }
-
-    const activeScript = document.getElementById(scriptId) as HTMLScriptElement | null;
-    if (!activeScript) {
-      const script = document.createElement('script');
-      script.id = scriptId;
-      script.src = scriptSrc;
-      script.async = true;
-      script.onload = () => {
-        initCard();
-      };
-      script.onerror = () => {
-        if (!cancelled) {
-          setSquareSdkError('Unable to reach Square payment script. Please check your connection or choose another method.');
-        }
-      };
-      document.body.appendChild(script);
-    } else if ((window as any).Square) {
-      initCard();
-    } else {
-      activeScript.addEventListener('load', initCard, { once: true });
-    }
-
-    return () => {
-      cancelled = true;
-      destroyExistingCard();
-    };
-  }, [
-    checkoutMethod,
-    squareReady,
-    settings?.square_application_id,
-    settings?.square_location_id,
-    settings?.square_environment,
-  ]);
 
   useEffect(() => {
     if (cart.length === 0) return;
@@ -297,28 +193,21 @@ export function CheckoutPage() {
         showToast(`Order ${data.orderReference} confirmed for Pay on Delivery!`, 'success');
         navigate(`/order-confirmation/${encodeURIComponent(data.orderReference)}`);
       } else {
-        if (!squareReady || !cardInstanceRef.current) {
-          showToast('Square card checkout is not ready yet. Please select another payment method or retry.', 'error');
-          return;
-        }
-        const tokenResult = await cardInstanceRef.current.tokenize();
-        if (tokenResult.status !== 'OK') {
-          showToast(tokenResult.errors?.[0]?.message || 'Card tokenization failed', 'error');
-          return;
-        }
-        const sourceId = tokenResult.token;
-        const res = await fetch(apiUrl('/api/payments/square/charge'), {
+        const res = await fetch(apiUrl('/api/checkout'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...payload, sourceId }),
+          body: JSON.stringify({
+            ...payload,
+            paymentMethod: 'square',
+            returnBaseUrl: window.location.origin,
+          }),
         });
         const data = await res.json();
-        if (!res.ok) {
-          showToast(data.error || 'Square payment failed', 'error');
+        if (!res.ok || !data.checkoutUrl) {
+          showToast(data.error || 'Unable to start Square checkout', 'error');
           return;
         }
-        clearCart();
-        navigate(`/order-confirmation/${encodeURIComponent(data.orderReference)}`);
+        window.location.href = data.checkoutUrl;
       }
     } catch {
       showToast('Network error while processing order.', 'error');
@@ -557,9 +446,11 @@ export function CheckoutPage() {
             {quote?.availableZones?.length > 0 ? (
               <div className="space-y-2.5">
                 {quote.availableZones.map((z: any) => {
+                  const freeThreshold = Number(z.free_threshold_cents || 0);
+                  const rateCents = Number(z.rate_cents || 0);
                   const isFree =
-                    z.rate_cents === 0 ||
-                    (z.free_threshold_cents && quote?.subtotalCents >= z.free_threshold_cents);
+                    rateCents === 0 ||
+                    (freeThreshold > 0 && Number(quote?.subtotalCents ?? 0) >= freeThreshold);
                   return (
                     <label
                       key={z.id}
@@ -583,15 +474,15 @@ export function CheckoutPage() {
                             {z.description}
                             {z.estimated_delivery ? ` · ${z.estimated_delivery}` : ''}
                           </div>
-                          {z.free_threshold_cents && z.rate_cents > 0 && !isFree && (
+                          {freeThreshold > 0 && rateCents > 0 && !isFree && (
                             <div className="text-[11px] text-[#D4145A] font-medium mt-0.5">
-                              Free on orders over {formatCAD(z.free_threshold_cents)}
+                              Free on orders over {formatCAD(freeThreshold)}
                             </div>
                           )}
                         </div>
                       </div>
                       <span className="text-sm font-bold tabular-nums shrink-0 text-[#111111]">
-                        {isFree ? 'FREE' : formatCAD(z.rate_cents)}
+                        {isFree ? 'FREE' : formatCAD(rateCents)}
                       </span>
                     </label>
                   );
@@ -629,7 +520,7 @@ export function CheckoutPage() {
                     </span>
                   </div>
                   <p className="text-xs text-neutral-600 mt-1">
-                    Pay immediately by Credit or Debit Card in CAD.
+                    Pay securely on Square&apos;s encrypted checkout page (Card, Apple Pay, Google Pay) in CAD.
                   </p>
                 </button>
               )}
@@ -696,38 +587,20 @@ export function CheckoutPage() {
             </div>
 
             {checkoutMethod === 'square' && squareEnabled && (
-              <div className="pt-2 space-y-2">
-                {squareReady ? (
-                  <>
-                    <label className="block text-xs font-semibold text-neutral-700">
-                      Credit / Debit Card Details (Square) *
-                    </label>
-                    <div
-                      id="card-container"
-                      className="p-3 rounded-xl border border-black/15 bg-white min-h-[100px]"
-                    />
-                    {squareSdkError ? (
-                      <p className="text-xs text-red-600 flex items-center gap-1.5">
-                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                        <span>{squareSdkError}</span>
-                      </p>
-                    ) : (
-                      <p className="text-[11px] text-neutral-500">
-                        {cardMounted
-                          ? `Secured by Square Payments SDK (${settings?.square_environment || 'production'}).`
-                          : 'Loading secure Square card input...'}
-                      </p>
-                    )}
-                  </>
-                ) : (
-                  <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
-                    Online card entry is currently unavailable. Please choose{' '}
-                    {bankTransferEnabled ? 'Bank Transfer, ' : ''}
-                    {payOnDeliveryEnabled ? 'Pay on Delivery, ' : ''}
-                    {whatsappEnabled ? 'or Order via WhatsApp ' : ''}
-                    to complete your purchase.
-                  </div>
-                )}
+              <div className="pt-2 bg-[#FFF1F6]/40 border border-[#D4145A]/15 rounded-xl p-4 text-xs text-neutral-700 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-bold text-[#111111] flex items-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5 text-[#D4145A]" />
+                    <span>Square Hosted Checkout</span>
+                  </p>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#D4145A]">
+                    <span>Redirects to Square</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </span>
+                </div>
+                <p className="leading-relaxed">
+                  You will be redirected to Square&apos;s encrypted checkout page ({settings?.square_environment || 'production'}) to pay in CAD by Credit/Debit Card, Apple Pay, or Google Pay, then brought straight back to your order receipt.
+                </p>
               </div>
             )}
 
@@ -865,11 +738,7 @@ export function CheckoutPage() {
 
           <button
             type="submit"
-            disabled={
-              submitting ||
-              enabledMethods.length === 0 ||
-              (checkoutMethod === 'square' && (!squareReady || !cardMounted))
-            }
+            disabled={submitting || enabledMethods.length === 0}
             className="w-full py-3.5 px-5 rounded-lg bg-[#D4145A] hover:bg-[#B0104A] disabled:bg-neutral-300 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
           >
             {checkoutMethod === 'whatsapp' ? (
@@ -890,7 +759,7 @@ export function CheckoutPage() {
             ) : (
               <>
                 <Lock className="w-4 h-4" />
-                <span>{submitting ? 'Processing Payment...' : 'Pay securely with Square'}</span>
+                <span>{submitting ? 'Redirecting to Square...' : 'Pay securely with Square'}</span>
               </>
             )}
           </button>

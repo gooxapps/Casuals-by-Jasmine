@@ -157,7 +157,7 @@ final class Mappers
             'flutterwave_public_key' => Env::get('FLUTTERWAVE_PUBLIC_KEY', ''),
             'square_enabled' => true,
             'square_application_id' => Env::get('SQUARE_APPLICATION_ID', 'sq0idp-u3VOYXwaRzvERP4uTb7LZA'),
-            'square_location_id' => Env::get('SQUARE_LOCATION_ID', 'L9YE0DK6Q2NRS'),
+            'square_location_id' => Env::get('SQUARE_LOCATION_ID', ''),
             'square_environment' => Env::get('SQUARE_ENVIRONMENT', 'production'),
             'bank_transfer_enabled' => true,
             'bank_transfer_label' => 'Bank Transfer / Interac e-Transfer',

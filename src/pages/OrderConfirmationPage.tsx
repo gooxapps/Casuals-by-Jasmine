@@ -1,6 +1,17 @@
-import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { Building2, CheckCircle2, Clock, Download, MessageCircle, Package, Truck } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import {
+  AlertCircle,
+  Building2,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  Download,
+  MessageCircle,
+  Package,
+  RefreshCw,
+  Truck,
+} from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { formatCAD } from '../utils/currency';
 import { downloadAuthorizedPdf } from '../utils/downloadPdf';
@@ -10,7 +21,7 @@ import { apiUrl } from '../lib/apiBase';
 function formatPaymentMethodLabel(method: OrderRecord['payment_method'], settings?: any) {
   switch (method) {
     case 'square':
-      return 'Square Card Payment';
+      return 'Square Hosted Checkout';
     case 'bank_transfer':
       return settings?.bank_transfer_label || 'Bank Transfer / Interac e-Transfer';
     case 'pay_on_delivery':
@@ -28,12 +39,112 @@ function formatPaymentMethodLabel(method: OrderRecord['payment_method'], setting
 
 export function OrderConfirmationPage() {
   const { reference } = useParams();
-  const { customerToken, storefront, showToast } = useStore();
+  const [searchParams] = useSearchParams();
+  const { customerToken, storefront, clearCart, showToast } = useStore();
   const [order, setOrder] = useState<OrderRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
+  const [verifyingSquare, setVerifyingSquare] = useState(false);
+  const [retryingSquare, setRetryingSquare] = useState(false);
+  const [squareVerifyMessage, setSquareVerifyMessage] = useState('');
 
   const settings = storefront.settings;
+
+  const fetchOrderRecord = useCallback(
+    async (orderRef: string): Promise<OrderRecord | null> => {
+      const res = await fetch(apiUrl(`/api/customer/orders/${encodeURIComponent(orderRef)}`), {
+        headers: customerToken ? { Authorization: `Bearer ${customerToken}` } : {},
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      return data.order || null;
+    },
+    [customerToken]
+  );
+
+  const verifySquarePayment = useCallback(
+    async (orderRef: string, opts?: { silent?: boolean }) => {
+      setVerifyingSquare(true);
+      try {
+        const res = await fetch(
+          apiUrl(`/api/orders/${encodeURIComponent(orderRef)}/verify-square`),
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(customerToken ? { Authorization: `Bearer ${customerToken}` } : {}),
+            },
+          }
+        );
+        const data = await res.json();
+        if (res.ok && data.paid) {
+          clearCart();
+          setSquareVerifyMessage('');
+          const refreshed = await fetchOrderRecord(orderRef);
+          if (refreshed) setOrder(refreshed);
+          if (!opts?.silent || !data.alreadyPaid) {
+            showToast('Square payment verified!', 'success');
+          }
+          return true;
+        }
+        const msg =
+          data?.message ||
+          data?.error ||
+          'Payment has not been completed on Square yet.';
+        setSquareVerifyMessage(msg);
+        if (!opts?.silent) {
+          showToast(msg, 'info');
+        }
+        return false;
+      } catch {
+        const msg = 'Unable to verify Square payment status right now.';
+        setSquareVerifyMessage(msg);
+        if (!opts?.silent) {
+          showToast(msg, 'error');
+        }
+        return false;
+      } finally {
+        setVerifyingSquare(false);
+      }
+    },
+    [clearCart, customerToken, fetchOrderRecord, showToast]
+  );
+
+  const handleRetrySquare = async () => {
+    if (!order) return;
+    setRetryingSquare(true);
+    try {
+      const res = await fetch(
+        apiUrl(`/api/orders/${encodeURIComponent(order.order_reference)}/retry-square`),
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(customerToken ? { Authorization: `Bearer ${customerToken}` } : {}),
+          },
+          body: JSON.stringify({ returnBaseUrl: window.location.origin }),
+        }
+      );
+      const data = await res.json();
+      if (res.ok && data.alreadyPaid) {
+        clearCart();
+        setSquareVerifyMessage('');
+        const refreshed = await fetchOrderRecord(order.order_reference);
+        if (refreshed) setOrder(refreshed);
+        showToast('Your Square payment was already completed!', 'success');
+        return;
+      }
+      if (!res.ok || !data.checkoutUrl) {
+        showToast(data.error || 'Unable to generate a new Square payment link.', 'error');
+        return;
+      }
+      window.location.href = data.checkoutUrl;
+    } catch {
+      showToast('Network error while starting Square payment retry.', 'error');
+    } finally {
+      setRetryingSquare(false);
+    }
+  };
 
   useEffect(() => {
     if (!reference) return;
@@ -41,12 +152,18 @@ export function OrderConfirmationPage() {
 
     const run = async () => {
       try {
-        const res = await fetch(apiUrl(`/api/customer/orders/${encodeURIComponent(reference)}`), {
-          headers: customerToken ? { Authorization: `Bearer ${customerToken}` } : {},
-        });
-        if (!cancelled && res.ok) {
-          const data = await res.json();
-          setOrder(data.order);
+        const loaded = await fetchOrderRecord(reference);
+        if (cancelled || !loaded) return;
+        setOrder(loaded);
+
+        if (loaded.payment_method === 'square') {
+          if (loaded.payment_status === 'Successful') {
+            if (searchParams.get('method') === 'square') {
+              clearCart();
+            }
+          } else {
+            await verifySquarePayment(reference, { silent: true });
+          }
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -56,7 +173,7 @@ export function OrderConfirmationPage() {
     return () => {
       cancelled = true;
     };
-  }, [reference, customerToken]);
+  }, [reference, searchParams, fetchOrderRecord, verifySquarePayment, clearCart]);
 
   if (loading) {
     return (
@@ -110,6 +227,53 @@ export function OrderConfirmationPage() {
             </div>
           </div>
         </div>
+
+        {order.payment_method === 'square' && order.payment_status !== 'Successful' && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-3 text-xs text-neutral-800">
+            <div className="flex items-start gap-2.5">
+              {verifyingSquare ? (
+                <RefreshCw className="w-4 h-4 text-[#D4145A] animate-spin shrink-0 mt-0.5" />
+              ) : (
+                <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              )}
+              <div className="space-y-1">
+                <p className="font-bold text-[#111111] text-sm">
+                  {verifyingSquare
+                    ? 'Verifying Square payment status...'
+                    : 'Square Payment Pending'}
+                </p>
+                <p className="text-neutral-700 leading-relaxed">
+                  {verifyingSquare
+                    ? 'Checking directly with Square to confirm your payment...'
+                    : squareVerifyMessage ||
+                      'Your order is saved and awaiting payment completion on Square.'}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={retryingSquare || verifyingSquare}
+                onClick={handleRetrySquare}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#D4145A] hover:bg-[#B0104A] disabled:bg-neutral-300 text-white text-xs font-semibold transition-colors"
+              >
+                <CreditCard className="w-3.5 h-3.5" />
+                <span>
+                  {retryingSquare ? 'Redirecting to Square...' : 'Retry Square Payment'}
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled={verifyingSquare || retryingSquare}
+                onClick={() => verifySquarePayment(order.order_reference)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-black/15 bg-white hover:border-[#111111] disabled:opacity-50 text-xs font-semibold text-[#111111]"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${verifyingSquare ? 'animate-spin' : ''}`} />
+                <span>{verifyingSquare ? 'Checking...' : 'Verify Payment Status'}</span>
+              </button>
+            </div>
+          </div>
+        )}
 
         {order.payment_method === 'bank_transfer' && order.payment_status !== 'Successful' && (
           <div className="rounded-xl border border-[#D4145A]/25 bg-[#FFF1F6]/60 p-4 space-y-2 text-xs text-neutral-800">

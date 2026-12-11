@@ -17,7 +17,7 @@ export const publicRouter = Router();
 
 publicRouter.get('/storefront', async (_req, res) => {
   try {
-    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     const cached = getCachedStorefront();
     if (cached) {
       res.json(cached);

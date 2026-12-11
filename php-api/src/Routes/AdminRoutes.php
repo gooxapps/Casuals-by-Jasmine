@@ -1457,6 +1457,7 @@ final class AdminRoutes
             'squareServerConfigured' => $creds['accessToken'] !== '',
             'squareLocationConfigured' => $creds['locationId'] !== '',
             'squareApplicationConfigured' => $creds['applicationId'] !== '',
+            'squareWebhookKeyConfigured' => $creds['webhookSignatureKey'] !== '',
             'subscribers' => $subscribers,
         ]);
     }
@@ -1466,93 +1467,27 @@ final class AdminRoutes
         Auth::requireAdmin(['Super Admin', 'Store Manager']);
         $settings = StoreHelpers::getWebsiteSettings();
         $creds = StoreHelpers::getEffectiveSquareCredentials($settings);
+
+        $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+        $body = $method === 'POST' ? Response::jsonBody() : [];
+
+        $env = isset($body['square_environment']) && trim((string) $body['square_environment']) !== ''
+            ? (strtolower(trim((string) $body['square_environment'])) === 'sandbox' ? 'sandbox' : 'production')
+            : $creds['environment'];
+
         $accessToken = $creds['accessToken'];
-        $appId = $creds['applicationId'];
-        $locationId = $creds['locationId'];
-        $env = $creds['environment'];
-
-        if ($accessToken === '' || $appId === '' || $locationId === '') {
-            Response::json([
-                'ok' => false,
-                'checked' => false,
-                'cadEligible' => false,
-                'environment' => $env,
-                'country' => null,
-                'currency' => null,
-                'status' => null,
-                'locationName' => null,
-                'location' => null,
-                'error' => 'Square credentials are not fully configured (Access Token, Application ID, and Location ID are required).',
-            ]);
+        if (Mappers::asBool($body['clear_square_access_token'] ?? false)) {
+            $accessToken = '';
+        } elseif (isset($body['square_access_token']) && is_string($body['square_access_token']) && trim($body['square_access_token']) !== '') {
+            $accessToken = trim($body['square_access_token']);
         }
 
-        $apiBase = $env === 'production' ? 'https://connect.squareup.com' : 'https://connect.squareupsandbox.com';
-        $url = $apiBase . '/v2/locations/' . rawurlencode($locationId);
-        $headers = [
-            'Authorization: Bearer ' . $accessToken,
-            'Square-Version: 2025-10-16',
-            'Accept: application/json',
-        ];
+        $locationId = array_key_exists('square_location_id', $body)
+            ? trim((string) ($body['square_location_id'] ?? ''))
+            : $creds['locationId'];
 
-        $raw = false;
-        $httpCode = 500;
-        if (function_exists('curl_init')) {
-            $ch = curl_init($url);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 15);
-            curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
-            $raw = curl_exec($ch);
-            $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-        } else {
-            $ctx = stream_context_create(['http' => ['method' => 'GET', 'header' => implode("\r\n", $headers), 'timeout' => 15, 'ignore_errors' => true]]);
-            $raw = @file_get_contents($url, false, $ctx);
-            if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) {
-                $httpCode = (int) $m[1];
-            }
-        }
-
-        $data = is_string($raw) ? json_decode($raw, true) : null;
-        $loc = is_array($data['location'] ?? null) ? $data['location'] : null;
-        if ($httpCode < 200 || $httpCode >= 300 || $loc === null) {
-            Response::json([
-                'ok' => false,
-                'checked' => true,
-                'cadEligible' => false,
-                'environment' => $env,
-                'country' => null,
-                'currency' => null,
-                'status' => null,
-                'locationName' => null,
-                'location' => null,
-                'error' => (string) ($data['errors'][0]['detail'] ?? 'Unable to verify Square location with Square API.'),
-            ]);
-        }
-
-        $currency = strtoupper((string) ($loc['currency'] ?? ''));
-        $status = strtoupper((string) ($loc['status'] ?? ''));
-        $country = strtoupper((string) ($loc['country'] ?? ''));
-        $caps = is_array($loc['capabilities'] ?? null) ? $loc['capabilities'] : [];
-        $hasProcessing = count($caps) === 0 || in_array('CREDIT_CARD_PROCESSING', $caps, true);
-        $cadEligible = $status === 'ACTIVE' && $currency === 'CAD' && $hasProcessing;
-
-        Response::json([
-            'ok' => $cadEligible,
-            'checked' => true,
-            'cadEligible' => $cadEligible,
-            'environment' => $env,
-            'country' => $country !== '' ? $country : null,
-            'currency' => $currency !== '' ? $currency : null,
-            'status' => $status !== '' ? $status : null,
-            'locationName' => $loc['name'] ?? null,
-            'location' => [
-                'name' => $loc['name'] ?? null,
-                'currency' => $currency !== '' ? $currency : null,
-                'country' => $country !== '' ? $country : null,
-                'status' => $status !== '' ? $status : null,
-            ],
-            'error' => $cadEligible ? null : "Square location ({$locationId}) is status={$status}, currency={$currency}. Active CAD location required.",
-        ]);
+        $result = \Cbj\SquareClient::verifyLocationCad($env, $accessToken, $locationId);
+        Response::json($result);
     }
 
     public static function updateSettings(): void
@@ -1581,6 +1516,11 @@ final class AdminRoutes
                 ? trim($incoming['square_access_token'])
                 : '';
 
+            $clearWebhookKey = Mappers::asBool($incoming['clear_square_webhook_signature_key'] ?? false);
+            $newWebhookKeyInput = isset($incoming['square_webhook_signature_key']) && is_string($incoming['square_webhook_signature_key'])
+                ? trim($incoming['square_webhook_signature_key'])
+                : '';
+
             $merged = array_merge($current, $incoming, [
                 'currency' => 'CAD',
                 'flutterwave_cad_verified' => Env::bool('FLUTTERWAVE_CAD_VERIFIED', false) && Mappers::asBool($incoming['flutterwave_cad_verified'] ?? false),
@@ -1594,7 +1534,10 @@ final class AdminRoutes
             unset(
                 $merged['square_access_token_configured'],
                 $merged['square_access_token_masked'],
-                $merged['clear_square_access_token']
+                $merged['clear_square_access_token'],
+                $merged['square_webhook_signature_key_configured'],
+                $merged['square_webhook_signature_key_masked'],
+                $merged['clear_square_webhook_signature_key']
             );
 
             if ($clearToken) {
@@ -1605,6 +1548,16 @@ final class AdminRoutes
                 $merged['square_access_token_cleared'] = false;
             } elseif (($current['square_access_token'] ?? '') !== '') {
                 $merged['square_access_token'] = $current['square_access_token'];
+            }
+
+            if ($clearWebhookKey) {
+                $merged['square_webhook_signature_key'] = '';
+                $merged['square_webhook_signature_key_cleared'] = true;
+            } elseif ($newWebhookKeyInput !== '') {
+                $merged['square_webhook_signature_key'] = $newWebhookKeyInput;
+                $merged['square_webhook_signature_key_cleared'] = false;
+            } elseif (($current['square_webhook_signature_key'] ?? '') !== '') {
+                $merged['square_webhook_signature_key'] = $current['square_webhook_signature_key'];
             }
 
             $saved = StoreHelpers::saveWebsiteSettings($merged);

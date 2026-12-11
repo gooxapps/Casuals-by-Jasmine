@@ -1011,9 +1011,13 @@ export function AdminSettingsModule({ mode = 'settings' }: { mode?: 'settings' |
   const [sqServerConfigured, setSqServerConfigured] = useState(false);
   const [sqAppConfigured, setSqAppConfigured] = useState(false);
   const [sqLocationConfigured, setSqLocationConfigured] = useState(false);
+  const [sqWebhookKeyConfigured, setSqWebhookKeyConfigured] = useState(false);
   const [sqAccessTokenInput, setSqAccessTokenInput] = useState('');
   const [sqShowToken, setSqShowToken] = useState(false);
   const [sqClearToken, setSqClearToken] = useState(false);
+  const [sqWebhookKeyInput, setSqWebhookKeyInput] = useState('');
+  const [sqShowWebhookKey, setSqShowWebhookKey] = useState(false);
+  const [sqClearWebhookKey, setSqClearWebhookKey] = useState(false);
   const [sqSaving, setSqSaving] = useState(false);
   const [sqVerifying, setSqVerifying] = useState(false);
   const [sqVerifyStatus, setSqVerifyStatus] = useState<{
@@ -1033,6 +1037,9 @@ export function AdminSettingsModule({ mode = 'settings' }: { mode?: 'settings' |
     setSqServerConfigured(Boolean(d.squareServerConfigured));
     setSqAppConfigured(Boolean(d.squareApplicationConfigured));
     setSqLocationConfigured(Boolean(d.squareLocationConfigured));
+    setSqWebhookKeyConfigured(
+      Boolean(d.squareWebhookKeyConfigured || d.settings?.square_webhook_signature_key_configured)
+    );
   };
 
   useEffect(() => {
@@ -1044,15 +1051,32 @@ export function AdminSettingsModule({ mode = 'settings' }: { mode?: 'settings' |
     setSqVerifying(true);
     setSqVerifyStatus(null);
     try {
+      const verifyBody: Record<string, any> = {
+        square_environment: settings?.square_environment || 'production',
+        square_application_id: settings?.square_application_id || '',
+        square_location_id: settings?.square_location_id || '',
+      };
+      if (sqClearToken) {
+        verifyBody.clear_square_access_token = true;
+      } else if (sqAccessTokenInput.trim() !== '') {
+        verifyBody.square_access_token = sqAccessTokenInput.trim();
+      }
+
       const res = await fetch(apiUrl('/api/admin/square/verify'), {
-        headers: { Authorization: `Bearer ${adminToken}` },
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify(verifyBody),
       });
       const d = await res.json();
       if (res.ok && (d.ok || d.cadEligible)) {
         const locName = d.location?.name || d.locationName || 'Square Location';
         const locCurr = d.location?.currency || d.currency || 'CAD';
         const envName = d.environment || settings?.square_environment || 'production';
-        const msg = `Connected: ${locName} (${locCurr} · ${envName})`;
+        const detectedNote = d.autoDetected && d.locationId ? ` · Auto-detected: ${d.locationId}` : '';
+        const msg = `Connected: ${locName} (${locCurr} · ${envName}${detectedNote})`;
         setSqVerifyStatus({ ok: true, message: msg });
         showToast(msg, 'success');
       } else {
@@ -1082,6 +1106,13 @@ export function AdminSettingsModule({ mode = 'settings' }: { mode?: 'settings' |
         payload.square_access_token = sqAccessTokenInput.trim();
       }
     }
+    if (!overridePayload || overridePayload.clear_square_webhook_signature_key === undefined) {
+      if (sqClearWebhookKey) {
+        payload.clear_square_webhook_signature_key = true;
+      } else if (sqWebhookKeyInput.trim() !== '') {
+        payload.square_webhook_signature_key = sqWebhookKeyInput.trim();
+      }
+    }
 
     const res = await fetch(apiUrl('/api/admin/settings'), {
       method: 'PUT',
@@ -1098,9 +1129,12 @@ export function AdminSettingsModule({ mode = 'settings' }: { mode?: 'settings' |
         setSqServerConfigured(Boolean(data.settings.square_access_token_configured));
         setSqAppConfigured(Boolean(data.settings.square_application_id));
         setSqLocationConfigured(Boolean(data.settings.square_location_id));
+        setSqWebhookKeyConfigured(Boolean(data.settings.square_webhook_signature_key_configured));
       }
       setSqAccessTokenInput('');
       setSqClearToken(false);
+      setSqWebhookKeyInput('');
+      setSqClearWebhookKey(false);
       showToast(successMsg, 'success');
       refreshStorefront();
     } else {
@@ -1627,11 +1661,11 @@ export function AdminSettingsModule({ mode = 'settings' }: { mode?: 'settings' |
 
       {/* Payment Gateways & Methods (4 Configurable Options) */}
       <div className="space-y-4">
-        {/* 1. Square Payments (Default Primary Gateway) */}
+        {/* 1. Square Payments (Hosted Payment Links - Default Primary Gateway) */}
         <div className="bg-white rounded-2xl border border-black/8 p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-bold">1. Square Payments Gateway (Canada / CAD)</h2>
+              <h2 className="text-sm font-bold">1. Square Hosted Checkout (Payment Links · CAD)</h2>
               <span className="px-2 py-0.5 rounded bg-[#FFF1F6] text-[#D4145A] text-[10px] font-bold uppercase tracking-wider">
                 Default Gateway
               </span>
@@ -1650,17 +1684,12 @@ export function AdminSettingsModule({ mode = 'settings' }: { mode?: 'settings' |
 
           <div
             className={`p-4 rounded-xl border text-xs flex items-start gap-3 ${
-              (sqServerConfigured || Boolean(settings.square_access_token_configured)) &&
-              !sqClearToken &&
-              Boolean(settings.square_location_id || sqLocationConfigured) &&
-              Boolean(settings.square_application_id || sqAppConfigured)
+              (sqServerConfigured || Boolean(settings.square_access_token_configured)) && !sqClearToken
                 ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
                 : 'bg-amber-50 border-amber-200 text-amber-900'
             }`}
           >
-            {(sqServerConfigured || Boolean(settings.square_access_token_configured)) &&
-            !sqClearToken &&
-            Boolean(settings.square_location_id || sqLocationConfigured) ? (
+            {(sqServerConfigured || Boolean(settings.square_access_token_configured)) && !sqClearToken ? (
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
             ) : (
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -1668,22 +1697,40 @@ export function AdminSettingsModule({ mode = 'settings' }: { mode?: 'settings' |
             <div className="space-y-1">
               <p className="font-semibold">
                 {(sqServerConfigured || Boolean(settings.square_access_token_configured)) && !sqClearToken
-                  ? `Square API configured (${settings.square_environment || 'production'}${
+                  ? `Square Hosted Checkout configured (${settings.square_environment || 'production'}${
                       settings.square_access_token_masked
                         ? ` · Token: ${settings.square_access_token_masked}`
                         : ''
+                    }${
+                      settings.square_location_id || sqLocationConfigured
+                        ? ` · Location: ${settings.square_location_id}`
+                        : ' · Location: Auto-detect active CAD'
                     })`
-                  : 'Square Access Token is currently not set.'}
+                  : 'Square Access Token is not set yet (database or server .env).'}
               </p>
               <p>
-                Add, edit, or remove your Square Application ID, Location ID, and Access Token below
-                (saved directly to the database on the server; secret access tokens are masked and
-                never sent to storefront shoppers).
+                Shoppers are redirected to Square&apos;s encrypted checkout page via Square Payment Links.
+                Location ID is optional (leave blank to auto-detect your active CAD location), and secret
+                tokens are masked and never exposed publicly.
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold mb-1">Square Environment</label>
+              <select
+                value={settings.square_environment || 'production'}
+                onChange={(e) =>
+                  setSettings({ ...settings, square_environment: e.target.value })
+                }
+                className="w-full px-3 py-2 rounded-lg border border-black/15 text-xs bg-white"
+              >
+                <option value="production">Production (Live)</option>
+                <option value="sandbox">Sandbox (Testing)</option>
+              </select>
+            </div>
+
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="text-xs font-semibold">Square Application ID</label>
@@ -1710,14 +1757,17 @@ export function AdminSettingsModule({ mode = 'settings' }: { mode?: 'settings' |
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-semibold">Square Location ID</label>
+                <label className="text-xs font-semibold">
+                  Square Location ID{' '}
+                  <span className="font-normal text-neutral-500">(Optional — auto-detected)</span>
+                </label>
                 {settings.square_location_id && (
                   <button
                     type="button"
                     onClick={() => setSettings({ ...settings, square_location_id: '' })}
                     className="text-[11px] text-red-600 hover:underline font-medium"
                   >
-                    Remove
+                    Clear
                   </button>
                 )}
               </div>
@@ -1727,23 +1777,9 @@ export function AdminSettingsModule({ mode = 'settings' }: { mode?: 'settings' |
                 onChange={(e) =>
                   setSettings({ ...settings, square_location_id: e.target.value })
                 }
-                placeholder="L9YE0DK6Q2NRS"
+                placeholder="Leave blank to auto-detect active CAD location"
                 className="w-full px-3 py-2 rounded-lg border border-black/15 text-xs font-mono"
               />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold mb-1">Square Environment</label>
-              <select
-                value={settings.square_environment || 'production'}
-                onChange={(e) =>
-                  setSettings({ ...settings, square_environment: e.target.value })
-                }
-                className="w-full px-3 py-2 rounded-lg border border-black/15 text-xs bg-white"
-              >
-                <option value="production">Production (Live)</option>
-                <option value="sandbox">Sandbox (Testing)</option>
-              </select>
             </div>
 
             <div>
@@ -1798,6 +1834,67 @@ export function AdminSettingsModule({ mode = 'settings' }: { mode?: 'settings' |
                 </button>
               </div>
             </div>
+
+            <div className="sm:col-span-2">
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs font-semibold">
+                  Square Webhook Signature Key{' '}
+                  <span className="font-normal text-neutral-500">(Optional · HMAC-SHA256)</span>
+                </label>
+                {(sqWebhookKeyConfigured ||
+                  settings.square_webhook_signature_key_configured ||
+                  sqWebhookKeyInput) && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setSqWebhookKeyInput('');
+                      setSqClearWebhookKey(true);
+                      setSqSaving(true);
+                      try {
+                        await persistSettings(
+                          {
+                            clear_square_webhook_signature_key: true,
+                            square_webhook_signature_key: '',
+                          },
+                          'Square Webhook Signature Key removed from database.'
+                        );
+                      } finally {
+                        setSqSaving(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] text-red-600 hover:underline font-medium"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span>Remove Key</span>
+                  </button>
+                )}
+              </div>
+              <div className="relative">
+                <input
+                  type={sqShowWebhookKey ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  value={sqWebhookKeyInput}
+                  onChange={(e) => {
+                    setSqWebhookKeyInput(e.target.value);
+                    if (sqClearWebhookKey) setSqClearWebhookKey(false);
+                  }}
+                  placeholder={
+                    settings.square_webhook_signature_key_configured && !sqClearWebhookKey
+                      ? `Saved (${settings.square_webhook_signature_key_masked || '••••••••'}) — enter new key to replace`
+                      : 'Optional webhook signature key from Square Developer Dashboard'
+                  }
+                  className="w-full pl-3 pr-9 py-2 rounded-lg border border-black/15 text-xs font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={() => setSqShowWebhookKey((v) => !v)}
+                  className="absolute right-2.5 top-2 text-neutral-500 hover:text-neutral-800"
+                  title={sqShowWebhookKey ? 'Hide key' : 'Show key'}
+                >
+                  {sqShowWebhookKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -1822,7 +1919,7 @@ export function AdminSettingsModule({ mode = 'settings' }: { mode?: 'settings' |
               disabled={sqVerifying}
               className="px-4 py-2 rounded-lg border border-black/15 hover:border-[#D4145A] text-xs font-semibold bg-white disabled:opacity-50"
             >
-              {sqVerifying ? 'Verifying Square...' : 'Verify Square Connection'}
+              {sqVerifying ? 'Testing Square...' : 'Test Square Connection'}
             </button>
             {sqVerifyStatus && (
               <span

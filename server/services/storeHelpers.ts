@@ -47,10 +47,12 @@ export function getEffectiveSquareCredentials(settings: WebsiteSettings & Record
   const appIdCleared = Boolean(settings.square_application_id_cleared);
   const locIdCleared = Boolean(settings.square_location_id_cleared);
   const tokenCleared = Boolean(settings.square_access_token_cleared);
+  const webhookKeyCleared = Boolean(settings.square_webhook_signature_key_cleared);
 
   const dbAppId = String(settings.square_application_id || '').trim();
   const dbLocId = String(settings.square_location_id || '').trim();
   const dbToken = String(settings.square_access_token || '').trim();
+  const dbWebhookKey = String(settings.square_webhook_signature_key || '').trim();
   const dbEnv = String(settings.square_environment || '').trim().toLowerCase();
 
   const applicationId = appIdCleared
@@ -58,20 +60,26 @@ export function getEffectiveSquareCredentials(settings: WebsiteSettings & Record
     : dbAppId || String(process.env.SQUARE_APPLICATION_ID || 'sq0idp-u3VOYXwaRzvERP4uTb7LZA').trim();
   const locationId = locIdCleared
     ? ''
-    : dbLocId || String(process.env.SQUARE_LOCATION_ID || 'L9YE0DK6Q2NRS').trim();
+    : dbLocId || String(process.env.SQUARE_LOCATION_ID || '').trim();
   const accessToken = tokenCleared
     ? ''
     : dbToken || String(process.env.SQUARE_ACCESS_TOKEN || '').trim();
+  const webhookSignatureKey = webhookKeyCleared
+    ? ''
+    : dbWebhookKey || String(process.env.SQUARE_WEBHOOK_SIGNATURE_KEY || '').trim();
   const envRaw = dbEnv || String(process.env.SQUARE_ENVIRONMENT || 'production').trim().toLowerCase();
-  const environment = envRaw === 'sandbox' ? 'sandbox' : 'production';
+  const environment: 'production' | 'sandbox' = envRaw === 'sandbox' ? 'sandbox' : 'production';
 
   return {
     applicationId,
     locationId,
     accessToken,
+    webhookSignatureKey,
     environment,
     accessTokenFromDb: Boolean(!tokenCleared && dbToken),
     accessTokenCleared: tokenCleared,
+    webhookSignatureKeyFromDb: Boolean(!webhookKeyCleared && dbWebhookKey),
+    webhookSignatureKeyCleared: webhookKeyCleared,
   };
 }
 
@@ -80,9 +88,12 @@ export function sanitizeSettingsForAdmin(settings: WebsiteSettings & Record<stri
   const clone: Record<string, any> = { ...settings };
   delete clone.square_access_token;
   delete clone.square_access_token_cleared;
+  delete clone.square_webhook_signature_key;
+  delete clone.square_webhook_signature_key_cleared;
   delete clone.square_application_id_cleared;
   delete clone.square_location_id_cleared;
   delete clone.clear_square_access_token;
+  delete clone.clear_square_webhook_signature_key;
 
   return {
     ...(clone as WebsiteSettings),
@@ -91,6 +102,8 @@ export function sanitizeSettingsForAdmin(settings: WebsiteSettings & Record<stri
     square_environment: creds.environment,
     square_access_token_configured: Boolean(creds.accessToken),
     square_access_token_masked: maskSecret(creds.accessToken),
+    square_webhook_signature_key_configured: Boolean(creds.webhookSignatureKey),
+    square_webhook_signature_key_masked: maskSecret(creds.webhookSignatureKey),
   };
 }
 
@@ -104,6 +117,11 @@ export function sanitizeSettingsForPublic(settings: WebsiteSettings & Record<str
   delete clone.clear_square_access_token;
   delete clone.square_access_token_configured;
   delete clone.square_access_token_masked;
+  delete clone.square_webhook_signature_key;
+  delete clone.square_webhook_signature_key_cleared;
+  delete clone.clear_square_webhook_signature_key;
+  delete clone.square_webhook_signature_key_configured;
+  delete clone.square_webhook_signature_key_masked;
 
   return {
     ...(clone as WebsiteSettings),
@@ -145,6 +163,9 @@ export async function getWebsiteSettings(): Promise<WebsiteSettings & Record<str
     merged.square_environment = creds.environment;
     if (!merged.square_access_token && creds.accessToken) {
       merged.square_access_token = creds.accessToken;
+    }
+    if (!merged.square_webhook_signature_key && creds.webhookSignatureKey) {
+      merged.square_webhook_signature_key = creds.webhookSignatureKey;
     }
     return merged;
   } catch {
@@ -435,7 +456,8 @@ export function calculateShippingAndTax(params: {
     if (
       chosenZone.free_threshold_cents !== null &&
       chosenZone.free_threshold_cents !== undefined &&
-      params.subtotalCents >= chosenZone.free_threshold_cents
+      Number(chosenZone.free_threshold_cents) > 0 &&
+      params.subtotalCents >= Number(chosenZone.free_threshold_cents)
     ) {
       shippingCents = 0;
     } else {
