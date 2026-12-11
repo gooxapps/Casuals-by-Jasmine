@@ -1,13 +1,13 @@
 Options -Indexes
 
 <IfModule mod_authz_core.c>
-  <FilesMatch "\.(env|sql|md|log|json)$">
+  <FilesMatch "(^\.env|\.env\.|^(?:\.htaccess|\.htpasswd)$|\.(?:env|bak|backup|old|orig|sql|md|log|json|lock|sh)$)">
     Require all denied
   </FilesMatch>
 </IfModule>
 
 <IfModule !mod_authz_core.c>
-  <FilesMatch "\.(env|sql|md|log|json)$">
+  <FilesMatch "(^\.env|\.env\.|^(?:\.htaccess|\.htpasswd)$|\.(?:env|bak|backup|old|orig|sql|md|log|json|lock|sh)$)">
     Order allow,deny
     Deny from all
   </FilesMatch>
@@ -24,9 +24,9 @@ Options -Indexes
   # Block direct HTTP access to internal directories and sensitive file types
   RewriteRule ^(config|database|src|storage)(/|$) - [F,L,NC]
   RewriteRule (^|/)\.env - [F,L,NC]
-  RewriteRule \.(env|sql|md|log|json)$ - [F,L,NC]
+  RewriteRule \.(env|bak|backup|old|orig|sql|md|log|json|lock|sh)$ - [F,L,NC]
 
-  # Route all API requests through public/index.php
+  # Route all API requests (including OPTIONS preflight) through public/index.php
   RewriteRule ^$ public/index.php [QSA,L]
   RewriteCond %{REQUEST_URI} !/public/index\.php$
   RewriteRule ^(.*)$ public/index.php [QSA,L]

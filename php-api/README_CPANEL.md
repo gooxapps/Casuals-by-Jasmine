@@ -69,7 +69,7 @@ php-api/
 ```ini
 APP_ENV=production
 FORCE_HTTPS=true
-ALLOWED_ORIGINS=https://casuals-by-jasmine.vercel.app,https://ais-dev-qg26akfajwjkh2dumpx4ts-575580280493.europe-west2.run.app
+ALLOWED_ORIGINS=https://casuals-by-jasmine.vercel.app,https://ais-dev-qg26akfajwjkh2dumpx4ts-575580280493.europe-west2.run.app,https://ais-pre-qg26akfajwjkh2dumpx4ts-575580280493.europe-west2.run.app
 APP_URL=https://vantagetalentsearchglobal.com/clientapis/cbj
 DB_HOST=localhost
 DB_PORT=3306
@@ -92,13 +92,40 @@ INITIAL_ADMIN_EMAIL=vantagetalentsearchglobal.com@gmail.com
 
 1. In **cPanel → MultiPHP Manager**, ensure PHP **8.2** (or 8.3) is active for `vantagetalentsearchglobal.com`.
 2. Open a browser or run `curl` against:
-   - `https://vantagetalentsearchglobal.com/clientapis/cbj/` → should return `{"status":"ok","service":"Casuals by Jasmine (CBJ) PHP API","version":"1.0.0","currency":"CAD"}`
-   - `https://vantagetalentsearchglobal.com/clientapis/cbj/api/health` → should return `{"status":"ok","database":"mysql",...}`
+   - `https://vantagetalentsearchglobal.com/clientapis/cbj/` → should return `{"status":"ok","service":"Casuals by Jasmine (CBJ) PHP API","version":"1.1.0","currency":"CAD"}`
+   - `https://vantagetalentsearchglobal.com/clientapis/cbj/api/health` → should return `{"status":"ok","version":"1.1.0","database":"mysql",...}`
    - `https://vantagetalentsearchglobal.com/clientapis/cbj/api/storefront` → should return storefront settings, collections, and products JSON.
 
 ---
 
-## Step 5: Connect Frontend (AI Studio Preview & Vercel Cutover)
+## Step 5: Safe Upgrade Procedure (Preserving Production `.env` & Uploads)
+
+Whenever upgrading an existing cPanel installation:
+1. **Back up current files and `.env` first**:
+   ```bash
+   STAMP=$(date +%Y%m%d-%H%M%S)
+   cp -a /home/vantaget/public_html/clientapis/cbj "/home/vantaget/cbj-api-backup-$STAMP"
+   ```
+2. **Verify and preserve `.env`**:
+   - Never overwrite your live `.env` with `.env.example` (production `DB_PASS`, `SESSION_SECRET`, `ADMIN_PASSCODE`, and Square keys must remain untouched).
+   - Ensure `ALLOWED_ORIGINS` preserves all existing frontend origins and includes exact URLs for every deployed frontend (no `*` wildcard):
+     `ALLOWED_ORIGINS=https://casuals-by-jasmine.vercel.app,https://ais-dev-qg26akfajwjkh2dumpx4ts-575580280493.europe-west2.run.app,https://ais-pre-qg26akfajwjkh2dumpx4ts-575580280493.europe-west2.run.app`
+3. **Extract `cbj-php-api-cpanel.zip`** into `/home/vantaget/public_html/clientapis/cbj/` (the zip excludes `.env` and preserves `storage/uploads/`).
+4. **Verify CORS, session, and `.env` protection after upgrade**:
+   ```bash
+   for ORIGIN in \
+     "https://casuals-by-jasmine.vercel.app" \
+     "https://ais-dev-qg26akfajwjkh2dumpx4ts-575580280493.europe-west2.run.app" \
+     "https://ais-pre-qg26akfajwjkh2dumpx4ts-575580280493.europe-west2.run.app"; do
+     curl -i -X OPTIONS -H "Origin: $ORIGIN" -H "Access-Control-Request-Method: GET" -H "Access-Control-Request-Headers: Authorization, Content-Type" https://vantagetalentsearchglobal.com/clientapis/cbj/api/admin/session
+     curl -i -H "Origin: $ORIGIN" https://vantagetalentsearchglobal.com/clientapis/cbj/api/admin/session
+   done
+   curl -o /dev/null -w "%{http_code}\n" https://vantagetalentsearchglobal.com/clientapis/cbj/.env
+   ```
+
+---
+
+## Step 6: Connect Frontend (AI Studio Preview & Vercel Cutover)
 
 ### Live Sync in AI Studio Preview
 1. Open **AI Studio → Secrets** (Settings).

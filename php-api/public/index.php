@@ -69,7 +69,7 @@ try {
         Response::json([
             'status' => 'ok',
             'service' => 'Casuals by Jasmine (CBJ) PHP API',
-            'version' => '1.0.0',
+            'version' => '1.1.0',
             'currency' => 'CAD',
         ]);
     }
@@ -78,6 +78,7 @@ try {
         Database::queryOne('SELECT 1 AS ok');
         Response::json([
             'status' => 'ok',
+            'version' => '1.1.0',
             'database' => 'mysql',
             'runtime' => 'php-' . PHP_VERSION,
         ]);
