@@ -1,19 +1,39 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Clock, Download, MessageCircle, Package } from 'lucide-react';
+import { Link, useParams } from 'react-router-dom';
+import { Building2, CheckCircle2, Clock, Download, MessageCircle, Package, Truck } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { formatCAD } from '../utils/currency';
 import { downloadAuthorizedPdf } from '../utils/downloadPdf';
 import type { OrderRecord } from '../types/store';
 import { apiUrl } from '../lib/apiBase';
 
+function formatPaymentMethodLabel(method: OrderRecord['payment_method'], settings?: any) {
+  switch (method) {
+    case 'square':
+      return 'Square Card Payment';
+    case 'bank_transfer':
+      return settings?.bank_transfer_label || 'Bank Transfer / Interac e-Transfer';
+    case 'pay_on_delivery':
+      return settings?.pay_on_delivery_label || 'Pay on Delivery';
+    case 'whatsapp':
+      return 'WhatsApp Order';
+    case 'manual':
+      return 'Manual Confirmation';
+    case 'flutterwave':
+      return 'Online Card Payment';
+    default:
+      return String(method || 'Online Payment');
+  }
+}
+
 export function OrderConfirmationPage() {
   const { reference } = useParams();
-  const [searchParams] = useSearchParams();
-  const { customerToken, clearCart, showToast } = useStore();
+  const { customerToken, storefront, showToast } = useStore();
   const [order, setOrder] = useState<OrderRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
+
+  const settings = storefront.settings;
 
   useEffect(() => {
     if (!reference) return;
@@ -21,24 +41,6 @@ export function OrderConfirmationPage() {
 
     const run = async () => {
       try {
-        const txId = searchParams.get('transaction_id');
-        const txRef = searchParams.get('tx_ref');
-        if (txId && txRef) {
-          const verifyRes = await fetch(
-            apiUrl(
-              `/api/payments/flutterwave/verify?transaction_id=${encodeURIComponent(
-                txId
-              )}&tx_ref=${encodeURIComponent(txRef)}`
-            )
-          );
-          if (verifyRes.ok) {
-            const vData = await verifyRes.json();
-            if (vData.status === 'Successful') {
-              clearCart();
-            }
-          }
-        }
-
         const res = await fetch(apiUrl(`/api/customer/orders/${encodeURIComponent(reference)}`), {
           headers: customerToken ? { Authorization: `Bearer ${customerToken}` } : {},
         });
@@ -54,7 +56,7 @@ export function OrderConfirmationPage() {
     return () => {
       cancelled = true;
     };
-  }, [reference, searchParams, customerToken, clearCart]);
+  }, [reference, customerToken]);
 
   if (loading) {
     return (
@@ -75,6 +77,8 @@ export function OrderConfirmationPage() {
     );
   }
 
+  const paymentMethodLabel = formatPaymentMethodLabel(order.payment_method, settings);
+
   return (
     <div className="max-w-3xl mx-auto px-4 py-12">
       <div className="bg-white rounded-2xl border border-black/10 p-6 sm:p-8 space-y-6">
@@ -93,16 +97,81 @@ export function OrderConfirmationPage() {
             <h1 className="font-editorial text-2xl sm:text-3xl font-bold mt-1">
               {order.order_reference}
             </h1>
-            <div className="flex flex-wrap gap-3 mt-2 text-xs">
+            <div className="flex flex-wrap gap-2 mt-2 text-xs">
               <span className="px-2.5 py-1 rounded-md bg-[#FFF1F6] text-[#D4145A] font-semibold">
                 Order Status: {order.order_status}
               </span>
               <span className="px-2.5 py-1 rounded-md bg-neutral-100 text-[#111111] font-semibold">
                 Payment Status: {order.payment_status}
               </span>
+              <span className="px-2.5 py-1 rounded-md bg-neutral-100 text-neutral-700 font-semibold">
+                Method: {paymentMethodLabel}
+              </span>
             </div>
           </div>
         </div>
+
+        {order.payment_method === 'bank_transfer' && order.payment_status !== 'Successful' && (
+          <div className="rounded-xl border border-[#D4145A]/25 bg-[#FFF1F6]/60 p-4 space-y-2 text-xs text-neutral-800">
+            <div className="flex items-center gap-2 font-bold text-[#111111] text-sm">
+              <Building2 className="w-4 h-4 text-[#D4145A]" />
+              <span>Bank Transfer / Interac e-Transfer Details</span>
+            </div>
+            {settings?.bank_transfer_instructions && (
+              <p className="text-neutral-700 leading-relaxed">
+                {settings.bank_transfer_instructions}
+              </p>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+              {settings?.bank_etransfer_email && (
+                <div>
+                  <span className="text-neutral-500">Interac e-Transfer:</span>{' '}
+                  <strong className="select-all">{settings.bank_etransfer_email}</strong>
+                </div>
+              )}
+              {settings?.bank_name && (
+                <div>
+                  <span className="text-neutral-500">Bank:</span>{' '}
+                  <strong>{settings.bank_name}</strong>
+                </div>
+              )}
+              {settings?.bank_account_name && (
+                <div>
+                  <span className="text-neutral-500">Account Name:</span>{' '}
+                  <strong>{settings.bank_account_name}</strong>
+                </div>
+              )}
+              {settings?.bank_account_number && (
+                <div>
+                  <span className="text-neutral-500">Account Number:</span>{' '}
+                  <strong className="font-mono select-all">{settings.bank_account_number}</strong>
+                </div>
+              )}
+              {settings?.bank_routing_info && (
+                <div className="sm:col-span-2">
+                  <span className="text-neutral-500">Transit / Routing Info:</span>{' '}
+                  <strong className="font-mono">{settings.bank_routing_info}</strong>
+                </div>
+              )}
+            </div>
+            <p className="text-[11px] text-[#D4145A] font-semibold pt-1">
+              Please include your Order Reference ({order.order_reference}) in your transfer note.
+            </p>
+          </div>
+        )}
+
+        {order.payment_method === 'pay_on_delivery' && order.payment_status !== 'Successful' && (
+          <div className="rounded-xl border border-black/10 bg-[#FAFAFA] p-4 space-y-1.5 text-xs text-neutral-800">
+            <div className="flex items-center gap-2 font-bold text-[#111111] text-sm">
+              <Truck className="w-4 h-4 text-[#D4145A]" />
+              <span>{settings?.pay_on_delivery_label || 'Pay on Delivery'}</span>
+            </div>
+            <p className="text-neutral-700 leading-relaxed">
+              {settings?.pay_on_delivery_instructions ||
+                'Your order has been received. Please have payment ready upon delivery.'}
+            </p>
+          </div>
+        )}
 
         <div className="border-t border-black/8 pt-5 space-y-3">
           <h2 className="text-sm font-bold uppercase tracking-wider text-neutral-600 flex items-center gap-2">
@@ -165,7 +234,7 @@ export function OrderConfirmationPage() {
 
           <a
             href={`https://wa.me/?text=${encodeURIComponent(
-              `Hello! Here is my Casuals by Jasmine (CBJ) order receipt:\n\nOrder Ref: ${order.order_reference}\nStatus: ${order.order_status} (${order.payment_status})\nTotal: ${formatCAD(order.total_cents)}\n\nThank you!`
+              `Hello! Here is my Casuals by Jasmine (CBJ) order receipt:\n\nOrder Ref: ${order.order_reference}\nPayment Method: ${paymentMethodLabel}\nStatus: ${order.order_status} (${order.payment_status})\nTotal: ${formatCAD(order.total_cents)}\n\nThank you!`
             )}`}
             target="_blank"
             rel="noopener noreferrer"
@@ -186,3 +255,4 @@ export function OrderConfirmationPage() {
     </div>
   );
 }
+

@@ -47,7 +47,7 @@ final class PublicRoutes
         );
 
         Response::json([
-            'settings' => $settings,
+            'settings' => StoreHelpers::sanitizeSettingsForPublic($settings),
             'sections' => $sections,
             'collections' => $collections,
             'navigation' => array_map([Mappers::class, 'mapNavigationItem'], $navRows),

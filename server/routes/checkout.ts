@@ -4,6 +4,7 @@ import { asBool, db, withTransaction } from '../db/client.ts';
 import { optionalCustomer, rateLimit, recordAuditLog, type RequestWithAuth } from '../auth.ts';
 import {
   calculateShippingAndTax,
+  getEffectiveSquareCredentials,
   getWebsiteSettings,
   validateAndPriceCart,
 } from '../services/storeHelpers.ts';
@@ -59,6 +60,10 @@ checkoutRouter.post(
     try {
       const payload = validateCheckoutPayload(req.body);
       const settings = await getWebsiteSettings();
+      if (settings.whatsapp_enabled === false) {
+        res.status(400).json({ error: 'WhatsApp ordering is currently disabled.' });
+        return;
+      }
       const { lines, subtotalCents } = await validateAndPriceCart(payload.items);
       const pricing = calculateShippingAndTax({
         settings,
@@ -189,6 +194,166 @@ checkoutRouter.post(
       });
     } catch (err: any) {
       res.status(400).json({ error: err.message || 'Failed to create WhatsApp order' });
+    }
+  }
+);
+
+async function createOfflinePaymentOrder(params: {
+  req: RequestWithAuth;
+  paymentMethod: 'bank_transfer' | 'pay_on_delivery';
+  initialOrderStatus: 'Awaiting Payment' | 'Processing';
+  paymentReferenceNote?: string;
+}) {
+  const { req, paymentMethod, initialOrderStatus, paymentReferenceNote } = params;
+  const payload = validateCheckoutPayload(req.body);
+  const settings = await getWebsiteSettings();
+
+  if (paymentMethod === 'bank_transfer' && !settings.bank_transfer_enabled) {
+    throw new Error('Bank transfer payment is currently disabled.');
+  }
+  if (paymentMethod === 'pay_on_delivery' && !settings.pay_on_delivery_enabled) {
+    throw new Error('Pay on delivery is currently disabled.');
+  }
+
+  const { lines, subtotalCents } = await validateAndPriceCart(payload.items);
+  const pricing = calculateShippingAndTax({
+    settings,
+    subtotalCents,
+    country: payload.country,
+    provinceState: payload.provinceState,
+    shippingZoneId: payload.shippingZoneId,
+  });
+
+  const orderId = `ord_${crypto.randomUUID()}`;
+  const orderReference = generateOrderReference();
+  const cleanRefNote = String(paymentReferenceNote || '').trim().slice(0, 160);
+
+  await withTransaction(async (tx) => {
+    for (const line of lines) {
+      const v = await tx.queryOne<{ stock_quantity: number }>(
+        'SELECT stock_quantity FROM product_variants WHERE id = $1',
+        [line.variantId]
+      );
+      if (!v || Number(v.stock_quantity) < line.quantity) {
+        throw new Error(`Insufficient stock for ${line.productName} (${line.size} / ${line.color}).`);
+      }
+    }
+
+    await tx.execute(
+      `INSERT INTO orders (
+        id, order_reference, customer_id, customer_name, customer_email, customer_phone,
+        country, province_state, city, address_line, postal_code, notes,
+        currency, subtotal_cents, shipping_cents, tax_cents, total_cents,
+        shipping_method_name, order_channel, payment_method, payment_status, order_status
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)`,
+      [
+        orderId,
+        orderReference,
+        req.customerUser?.id || null,
+        payload.customerName,
+        payload.customerEmail,
+        payload.customerPhone,
+        payload.country,
+        payload.provinceState,
+        payload.city,
+        payload.addressLine,
+        payload.postalCode,
+        payload.notes,
+        'CAD',
+        subtotalCents,
+        pricing.shippingCents,
+        pricing.taxCents,
+        pricing.totalCents,
+        pricing.shippingMethodName,
+        'online',
+        paymentMethod,
+        'Pending',
+        initialOrderStatus,
+      ]
+    );
+
+    for (const line of lines) {
+      await tx.execute(
+        `INSERT INTO order_items (
+          id, order_id, product_id, variant_id, product_name, sku, size, color,
+          quantity, unit_price_cents, line_total_cents, image_url
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+        [
+          `oi_${crypto.randomUUID()}`,
+          orderId,
+          line.productId,
+          line.variantId,
+          line.productName,
+          line.sku,
+          line.size,
+          line.color,
+          line.quantity,
+          line.unitPriceCents,
+          line.lineTotalCents,
+          line.imageUrl,
+        ]
+      );
+    }
+
+    await tx.execute(
+      `INSERT INTO payments (id, order_id, provider, transaction_reference, provider_transaction_id, amount_cents, currency, status, raw_payload)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [
+        `pay_${crypto.randomUUID()}`,
+        orderId,
+        paymentMethod,
+        orderReference,
+        cleanRefNote || null,
+        pricing.totalCents,
+        'CAD',
+        'Pending',
+        JSON.stringify({ paymentMethod, senderReferenceNote: cleanRefNote }),
+      ]
+    );
+  });
+
+  return {
+    success: true,
+    orderReference,
+    orderId,
+    totalCents: pricing.totalCents,
+    paymentMethod,
+  };
+}
+
+checkoutRouter.post(
+  '/orders/bank-transfer',
+  optionalCustomer,
+  rateLimit({ windowMs: 60_000, max: 15, keyPrefix: 'bank-order' }),
+  async (req: RequestWithAuth, res) => {
+    try {
+      const result = await createOfflinePaymentOrder({
+        req,
+        paymentMethod: 'bank_transfer',
+        initialOrderStatus: 'Awaiting Payment',
+        paymentReferenceNote: req.body?.paymentReferenceNote,
+      });
+      res.status(201).json(result);
+    } catch (err: any) {
+      res.status(400).json({ error: err.message || 'Failed to place bank transfer order' });
+    }
+  }
+);
+
+checkoutRouter.post(
+  '/orders/pay-on-delivery',
+  optionalCustomer,
+  rateLimit({ windowMs: 60_000, max: 15, keyPrefix: 'pod-order' }),
+  async (req: RequestWithAuth, res) => {
+    try {
+      const result = await createOfflinePaymentOrder({
+        req,
+        paymentMethod: 'pay_on_delivery',
+        initialOrderStatus: 'Processing',
+      });
+      res.status(201).json(result);
+    } catch (err: any) {
+      res.status(400).json({ error: err.message || 'Failed to place Pay on Delivery order' });
     }
   }
 );
@@ -597,22 +762,32 @@ checkoutRouter.post(
   rateLimit({ windowMs: 60_000, max: 10, keyPrefix: 'sq-charge' }),
   async (req: RequestWithAuth, res) => {
     try {
-      const accessToken = process.env.SQUARE_ACCESS_TOKEN;
-      const locationId = process.env.SQUARE_LOCATION_ID;
-      const environment = process.env.SQUARE_ENVIRONMENT || 'sandbox';
       const settings = await getWebsiteSettings();
+      const sqCreds = getEffectiveSquareCredentials(settings);
+      const accessToken = sqCreds.accessToken;
+      const locationId = sqCreds.locationId;
+      const environment = sqCreds.environment;
 
-      if (!accessToken || !locationId || (!settings.square_enabled && !process.env.SQUARE_ACCESS_TOKEN)) {
+      if (!settings.square_enabled) {
+        res.status(400).json({
+          error: 'Square card payments are currently disabled in Admin > Website Settings.',
+        });
+        return;
+      }
+
+      if (!accessToken || !locationId) {
         res.status(400).json({
           error:
-            'Square card payments are currently disabled or missing server credentials (SQUARE_ACCESS_TOKEN & SQUARE_LOCATION_ID).',
+            'Square card checkout is missing Square API credentials. Please configure them in Admin > Website Settings.',
         });
         return;
       }
 
       const sourceId = String(req.body?.sourceId || '').trim();
+      const verificationToken = String(req.body?.verificationToken || '').trim();
       if (!sourceId) {
         res.status(400).json({ error: 'Missing payment card token (sourceId).' });
+        return;
       }
 
       const payload = validateCheckoutPayload(req.body);
@@ -721,7 +896,7 @@ checkoutRouter.post(
         headers: {
           Authorization: `Bearer ${accessToken}`,
           'Content-Type': 'application/json',
-          'Square-Version': '2024-01-18',
+          'Square-Version': '2025-10-16',
         },
         body: JSON.stringify({
           source_id: sourceId,
@@ -731,8 +906,11 @@ checkoutRouter.post(
             currency: 'CAD',
           },
           location_id: locationId,
+          reference_id: orderReference.slice(0, 40),
           buyer_email_address: payload.customerEmail,
           note: `CBJ Order ${orderReference}`,
+          autocomplete: true,
+          ...(verificationToken ? { verification_token: verificationToken } : {}),
         }),
       });
 

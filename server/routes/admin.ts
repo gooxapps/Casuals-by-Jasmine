@@ -19,15 +19,18 @@ import {
 } from '../auth.ts';
 import {
   getCollections,
+  getEffectiveSquareCredentials,
   getHomepageSections,
   getWebsiteSettings,
   hydrateProducts,
   isSafeUrl,
+  sanitizeSettingsForAdmin,
   sanitizeSlug,
   saveWebsiteSettings,
 } from '../services/storeHelpers.ts';
 import type { AdminRole } from '../../src/types/store.ts';
 import { renderInvoicePdfBuffer, type InvoicePdfData } from '../services/invoicePdf.ts';
+import { getSquareServerStatus, verifySquareLocationCad } from '../services/square.ts';
 import { invalidateStorefrontCache } from '../services/cache.ts';
 
 export const adminRouter = Router();
@@ -1848,13 +1851,39 @@ adminRouter.get('/settings', requireAdmin(ALL_ROLES), async (_req, res) => {
     getWebsiteSettings(),
     db.query<any>('SELECT * FROM newsletter_subscribers ORDER BY created_at DESC'),
   ]);
+  const sqCreds = getEffectiveSquareCredentials(settings);
   res.json({
-    settings,
+    settings: sanitizeSettingsForAdmin(settings),
     flutterwaveServerConfigured: Boolean(process.env.FLUTTERWAVE_SECRET_KEY),
     flutterwaveCadEnvVerified: process.env.FLUTTERWAVE_CAD_VERIFIED === 'true',
-    squareServerConfigured: Boolean(process.env.SQUARE_ACCESS_TOKEN),
-    squareLocationConfigured: Boolean(process.env.SQUARE_LOCATION_ID),
+    squareServerConfigured: Boolean(sqCreds.accessToken),
+    squareLocationConfigured: Boolean(sqCreds.locationId),
+    squareApplicationConfigured: Boolean(sqCreds.applicationId),
     subscribers,
+  });
+});
+
+adminRouter.get('/square/verify', requireAdmin(['Super Admin', 'Store Manager']), async (_req, res) => {
+  const settings = await getWebsiteSettings();
+  const creds = getEffectiveSquareCredentials(settings);
+  const result = await verifySquareLocationCad(true, {
+    applicationId: creds.applicationId,
+    locationId: creds.locationId,
+    environment: creds.environment,
+    accessToken: creds.accessToken,
+  });
+  res.json({
+    ...result,
+    ok: result.cadEligible,
+    environment: creds.environment,
+    location: result.locationName
+      ? {
+          name: result.locationName,
+          currency: result.currency,
+          country: result.country,
+          status: result.status,
+        }
+      : null,
   });
 });
 
@@ -1869,14 +1898,56 @@ adminRouter.put(
         return;
       }
       const current = await getWebsiteSettings();
-      const merged = {
+
+      const nextAppId =
+        incoming.square_application_id !== undefined
+          ? String(incoming.square_application_id || '').trim()
+          : String(current.square_application_id || '').trim();
+      const nextLocId =
+        incoming.square_location_id !== undefined
+          ? String(incoming.square_location_id || '').trim()
+          : String(current.square_location_id || '').trim();
+      const nextEnv =
+        incoming.square_environment !== undefined
+          ? String(incoming.square_environment || 'production').toLowerCase() === 'sandbox'
+            ? 'sandbox'
+            : 'production'
+          : current.square_environment || 'production';
+
+      const clearToken = Boolean(incoming.clear_square_access_token);
+      const newTokenInput =
+        typeof incoming.square_access_token === 'string'
+          ? incoming.square_access_token.trim()
+          : '';
+
+      const merged: Record<string, any> = {
         ...current,
         ...incoming,
         currency: 'CAD' as const,
         flutterwave_cad_verified:
           process.env.FLUTTERWAVE_CAD_VERIFIED === 'true' && Boolean(incoming.flutterwave_cad_verified),
+        square_application_id: nextAppId,
+        square_application_id_cleared: incoming.square_application_id !== undefined && nextAppId === '',
+        square_location_id: nextLocId,
+        square_location_id_cleared: incoming.square_location_id !== undefined && nextLocId === '',
+        square_environment: nextEnv,
       };
-      const saved = await saveWebsiteSettings(merged);
+
+      delete merged.square_access_token_configured;
+      delete merged.square_access_token_masked;
+      delete merged.clear_square_access_token;
+
+      if (clearToken) {
+        merged.square_access_token = '';
+        merged.square_access_token_cleared = true;
+      } else if (newTokenInput !== '') {
+        merged.square_access_token = newTokenInput;
+        merged.square_access_token_cleared = false;
+      } else if (current.square_access_token) {
+        merged.square_access_token = current.square_access_token;
+      }
+
+      const saved = await saveWebsiteSettings(merged as any);
       await recordAuditLog({
         actorType: 'admin',
         actorId: req.adminUser!.id,

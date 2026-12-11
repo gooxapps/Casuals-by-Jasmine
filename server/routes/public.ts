@@ -8,6 +8,7 @@ import {
   getHomepageSections,
   getWebsiteSettings,
   hydrateProducts,
+  sanitizeSettingsForPublic,
   validateAndPriceCart,
 } from '../services/storeHelpers.ts';
 import { getCachedStorefront, setCachedStorefront } from '../services/cache.ts';
@@ -68,7 +69,7 @@ publicRouter.get('/storefront', async (_req, res) => {
     ]);
 
     const payload = {
-      settings,
+      settings: sanitizeSettingsForPublic(settings),
       sections,
       collections,
       navigation: navRows.map((n) => ({

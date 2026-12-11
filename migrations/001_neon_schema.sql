@@ -125,7 +125,7 @@ CREATE TABLE IF NOT EXISTS orders (
   total_cents INTEGER NOT NULL,
   shipping_method_name TEXT NOT NULL DEFAULT '',
   order_channel TEXT NOT NULL CHECK (order_channel IN ('online', 'whatsapp')),
-  payment_method TEXT NOT NULL CHECK (payment_method IN ('square', 'flutterwave', 'whatsapp', 'manual')),
+  payment_method TEXT NOT NULL CHECK (payment_method IN ('square', 'bank_transfer', 'pay_on_delivery', 'flutterwave', 'whatsapp', 'manual')),
   payment_status TEXT NOT NULL CHECK (payment_status IN ('Pending', 'Successful', 'Failed', 'Refunded')),
   order_status TEXT NOT NULL CHECK (order_status IN ('Awaiting Payment', 'Payment Pending', 'Paid', 'Processing', 'Shipped', 'Delivered', 'Cancelled', 'Refunded')),
   internal_notes TEXT NOT NULL DEFAULT '',

@@ -67,6 +67,9 @@ final class CheckoutRoutes
             $customer = Auth::optionalCustomer();
             $payload = self::validateCheckoutPayload(Response::jsonBody());
             $settings = StoreHelpers::getWebsiteSettings();
+            if (Mappers::asBool($settings['whatsapp_enabled'] ?? true) === false) {
+                Response::error('WhatsApp ordering is currently disabled.', 400);
+            }
             $priced = StoreHelpers::validateAndPriceCart($payload['items']);
             $pricing = StoreHelpers::calculateShippingAndTax(
                 $settings,
@@ -202,6 +205,143 @@ final class CheckoutRoutes
     }
 
     /**
+     * @param 'bank_transfer'|'pay_on_delivery' $paymentMethod
+     */
+    private static function createOfflinePaymentOrder(string $paymentMethod, string $initialOrderStatus, string $paymentReferenceNote = ''): void
+    {
+        try {
+            $customer = Auth::optionalCustomer();
+            $body = Response::jsonBody();
+            $payload = self::validateCheckoutPayload($body);
+            $settings = StoreHelpers::getWebsiteSettings();
+
+            if ($paymentMethod === 'bank_transfer' && !Mappers::asBool($settings['bank_transfer_enabled'] ?? true)) {
+                Response::error('Bank transfer payment is currently disabled.', 400);
+            }
+            if ($paymentMethod === 'pay_on_delivery' && !Mappers::asBool($settings['pay_on_delivery_enabled'] ?? true)) {
+                Response::error('Pay on delivery is currently disabled.', 400);
+            }
+
+            $priced = StoreHelpers::validateAndPriceCart($payload['items']);
+            $pricing = StoreHelpers::calculateShippingAndTax(
+                $settings,
+                $priced['subtotalCents'],
+                $payload['country'],
+                $payload['provinceState'],
+                $payload['shippingZoneId']
+            );
+
+            $orderId = Mappers::uuid('ord');
+            $orderReference = self::generateOrderReference();
+            $cleanRefNote = substr(trim($paymentReferenceNote !== '' ? $paymentReferenceNote : (string) ($body['paymentReferenceNote'] ?? '')), 0, 160);
+
+            Database::transaction(static function () use ($orderId, $orderReference, $customer, $payload, $priced, $pricing, $paymentMethod, $initialOrderStatus, $cleanRefNote): void {
+                foreach ($priced['lines'] as $line) {
+                    $v = Database::queryOne('SELECT stock_quantity FROM product_variants WHERE id = ? FOR UPDATE', [$line['variantId']]);
+                    if ($v === null || (int) $v['stock_quantity'] < (int) $line['quantity']) {
+                        throw new \RuntimeException(
+                            sprintf('Insufficient stock for %s (%s / %s).', $line['productName'], $line['size'], $line['color'])
+                        );
+                    }
+                }
+
+                Database::execute(
+                    'INSERT INTO orders (
+                        id, order_reference, customer_id, customer_name, customer_email, customer_phone,
+                        country, province_state, city, address_line, postal_code, notes,
+                        currency, subtotal_cents, shipping_cents, tax_cents, total_cents,
+                        shipping_method_name, order_channel, payment_method, payment_status, order_status, internal_notes
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    [
+                        $orderId,
+                        $orderReference,
+                        $customer['id'] ?? null,
+                        $payload['customerName'],
+                        $payload['customerEmail'],
+                        $payload['customerPhone'],
+                        $payload['country'],
+                        $payload['provinceState'],
+                        $payload['city'],
+                        $payload['addressLine'],
+                        $payload['postalCode'],
+                        $payload['notes'],
+                        'CAD',
+                        $priced['subtotalCents'],
+                        $pricing['shippingCents'],
+                        $pricing['taxCents'],
+                        $pricing['totalCents'],
+                        $pricing['shippingMethodName'],
+                        'online',
+                        $paymentMethod,
+                        'Pending',
+                        $initialOrderStatus,
+                        '',
+                    ]
+                );
+
+                foreach ($priced['lines'] as $line) {
+                    Database::execute(
+                        'INSERT INTO order_items (
+                            id, order_id, product_id, variant_id, product_name, sku, size, color,
+                            quantity, unit_price_cents, line_total_cents, image_url
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                        [
+                            Mappers::uuid('oi'),
+                            $orderId,
+                            $line['productId'],
+                            $line['variantId'],
+                            $line['productName'],
+                            $line['sku'],
+                            $line['size'],
+                            $line['color'],
+                            $line['quantity'],
+                            $line['unitPriceCents'],
+                            $line['lineTotalCents'],
+                            $line['imageUrl'],
+                        ]
+                    );
+                }
+
+                Database::execute(
+                    'INSERT INTO payments (id, order_id, provider, transaction_reference, provider_transaction_id, amount_cents, currency, status, raw_payload)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    [
+                        Mappers::uuid('pay'),
+                        $orderId,
+                        $paymentMethod,
+                        $orderReference,
+                        $cleanRefNote !== '' ? $cleanRefNote : null,
+                        $pricing['totalCents'],
+                        'CAD',
+                        'Pending',
+                        json_encode(['paymentMethod' => $paymentMethod, 'senderReferenceNote' => $cleanRefNote], JSON_UNESCAPED_SLASHES) ?: '{}',
+                    ]
+                );
+            });
+
+            Response::json([
+                'success' => true,
+                'orderReference' => $orderReference,
+                'orderId' => $orderId,
+                'totalCents' => $pricing['totalCents'],
+                'paymentMethod' => $paymentMethod,
+            ], 201);
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage() ?: 'Failed to place order', 400);
+        }
+    }
+
+    public static function bankTransferOrder(): void
+    {
+        self::createOfflinePaymentOrder('bank_transfer', 'Awaiting Payment');
+    }
+
+    public static function payOnDeliveryOrder(): void
+    {
+        self::createOfflinePaymentOrder('pay_on_delivery', 'Processing');
+    }
+
+    /**
      * @param mixed $rawPayload
      * @return array{status: string, orderReference: string}
      */
@@ -332,17 +472,22 @@ final class CheckoutRoutes
     {
         try {
             $customer = Auth::optionalCustomer();
-            $accessToken = Env::get('SQUARE_ACCESS_TOKEN', '');
-            $locationId = Env::get('SQUARE_LOCATION_ID', '');
-            $environment = strtolower(Env::get('SQUARE_ENVIRONMENT', 'production'));
             $settings = StoreHelpers::getWebsiteSettings();
+            $creds = StoreHelpers::getEffectiveSquareCredentials($settings);
+            $accessToken = $creds['accessToken'];
+            $locationId = $creds['locationId'];
+            $environment = $creds['environment'];
 
-            if ($accessToken === '' || $locationId === '' || (!Mappers::asBool($settings['square_enabled'] ?? false) && $accessToken === '')) {
-                Response::error('Square card payments are currently disabled or missing server credentials (SQUARE_ACCESS_TOKEN & SQUARE_LOCATION_ID).', 400);
+            if (!Mappers::asBool($settings['square_enabled'] ?? true)) {
+                Response::error('Square card payments are currently disabled in Admin > Website Settings.', 400);
+            }
+            if ($accessToken === '' || $locationId === '') {
+                Response::error('Square card checkout is missing Square API credentials. Please configure them in Admin > Website Settings.', 400);
             }
 
             $body = Response::jsonBody();
             $sourceId = trim((string) ($body['sourceId'] ?? ''));
+            $verificationToken = trim((string) ($body['verificationToken'] ?? ''));
             if ($sourceId === '') {
                 Response::error('Missing payment card token (sourceId).', 400);
             }
@@ -438,25 +583,32 @@ final class CheckoutRoutes
                 ? 'https://connect.squareup.com'
                 : 'https://connect.squareupsandbox.com';
 
+            $sqPayload = [
+                'source_id' => $sourceId,
+                'idempotency_key' => $orderReference,
+                'amount_money' => [
+                    'amount' => $pricing['totalCents'],
+                    'currency' => 'CAD',
+                ],
+                'location_id' => $locationId,
+                'reference_id' => substr($orderReference, 0, 40),
+                'buyer_email_address' => $payload['customerEmail'],
+                'note' => 'CBJ Order ' . $orderReference,
+                'autocomplete' => true,
+            ];
+            if ($verificationToken !== '') {
+                $sqPayload['verification_token'] = $verificationToken;
+            }
+
             $sqResp = self::httpJsonRequest(
                 'POST',
                 $squareApiBase . '/v2/payments',
                 [
                     'Authorization: Bearer ' . $accessToken,
                     'Content-Type: application/json',
-                    'Square-Version: 2024-01-18',
+                    'Square-Version: 2025-10-16',
                 ],
-                [
-                    'source_id' => $sourceId,
-                    'idempotency_key' => $orderReference,
-                    'amount_money' => [
-                        'amount' => $pricing['totalCents'],
-                        'currency' => 'CAD',
-                    ],
-                    'location_id' => $locationId,
-                    'buyer_email_address' => $payload['customerEmail'],
-                    'note' => 'CBJ Order ' . $orderReference,
-                ]
+                $sqPayload
             );
 
             $sqData = $sqResp['data'];

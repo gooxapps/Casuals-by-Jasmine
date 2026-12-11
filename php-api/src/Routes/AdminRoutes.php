@@ -1448,14 +1448,110 @@ final class AdminRoutes
     {
         Auth::requireAdmin(Auth::ALL_ADMIN_ROLES);
         $settings = StoreHelpers::getWebsiteSettings();
+        $creds = StoreHelpers::getEffectiveSquareCredentials($settings);
         $subscribers = Database::query('SELECT * FROM newsletter_subscribers ORDER BY created_at DESC');
         Response::json([
-            'settings' => $settings,
+            'settings' => StoreHelpers::sanitizeSettingsForAdmin($settings),
             'flutterwaveServerConfigured' => Env::get('FLUTTERWAVE_SECRET_KEY', '') !== '',
             'flutterwaveCadEnvVerified' => Env::bool('FLUTTERWAVE_CAD_VERIFIED', false),
-            'squareServerConfigured' => Env::get('SQUARE_ACCESS_TOKEN', '') !== '',
-            'squareLocationConfigured' => Env::get('SQUARE_LOCATION_ID', '') !== '',
+            'squareServerConfigured' => $creds['accessToken'] !== '',
+            'squareLocationConfigured' => $creds['locationId'] !== '',
+            'squareApplicationConfigured' => $creds['applicationId'] !== '',
             'subscribers' => $subscribers,
+        ]);
+    }
+
+    public static function verifySquare(): void
+    {
+        Auth::requireAdmin(['Super Admin', 'Store Manager']);
+        $settings = StoreHelpers::getWebsiteSettings();
+        $creds = StoreHelpers::getEffectiveSquareCredentials($settings);
+        $accessToken = $creds['accessToken'];
+        $appId = $creds['applicationId'];
+        $locationId = $creds['locationId'];
+        $env = $creds['environment'];
+
+        if ($accessToken === '' || $appId === '' || $locationId === '') {
+            Response::json([
+                'ok' => false,
+                'checked' => false,
+                'cadEligible' => false,
+                'environment' => $env,
+                'country' => null,
+                'currency' => null,
+                'status' => null,
+                'locationName' => null,
+                'location' => null,
+                'error' => 'Square credentials are not fully configured (Access Token, Application ID, and Location ID are required).',
+            ]);
+        }
+
+        $apiBase = $env === 'production' ? 'https://connect.squareup.com' : 'https://connect.squareupsandbox.com';
+        $url = $apiBase . '/v2/locations/' . rawurlencode($locationId);
+        $headers = [
+            'Authorization: Bearer ' . $accessToken,
+            'Square-Version: 2025-10-16',
+            'Accept: application/json',
+        ];
+
+        $raw = false;
+        $httpCode = 500;
+        if (function_exists('curl_init')) {
+            $ch = curl_init($url);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+            $raw = curl_exec($ch);
+            $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+        } else {
+            $ctx = stream_context_create(['http' => ['method' => 'GET', 'header' => implode("\r\n", $headers), 'timeout' => 15, 'ignore_errors' => true]]);
+            $raw = @file_get_contents($url, false, $ctx);
+            if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) {
+                $httpCode = (int) $m[1];
+            }
+        }
+
+        $data = is_string($raw) ? json_decode($raw, true) : null;
+        $loc = is_array($data['location'] ?? null) ? $data['location'] : null;
+        if ($httpCode < 200 || $httpCode >= 300 || $loc === null) {
+            Response::json([
+                'ok' => false,
+                'checked' => true,
+                'cadEligible' => false,
+                'environment' => $env,
+                'country' => null,
+                'currency' => null,
+                'status' => null,
+                'locationName' => null,
+                'location' => null,
+                'error' => (string) ($data['errors'][0]['detail'] ?? 'Unable to verify Square location with Square API.'),
+            ]);
+        }
+
+        $currency = strtoupper((string) ($loc['currency'] ?? ''));
+        $status = strtoupper((string) ($loc['status'] ?? ''));
+        $country = strtoupper((string) ($loc['country'] ?? ''));
+        $caps = is_array($loc['capabilities'] ?? null) ? $loc['capabilities'] : [];
+        $hasProcessing = count($caps) === 0 || in_array('CREDIT_CARD_PROCESSING', $caps, true);
+        $cadEligible = $status === 'ACTIVE' && $currency === 'CAD' && $hasProcessing;
+
+        Response::json([
+            'ok' => $cadEligible,
+            'checked' => true,
+            'cadEligible' => $cadEligible,
+            'environment' => $env,
+            'country' => $country !== '' ? $country : null,
+            'currency' => $currency !== '' ? $currency : null,
+            'status' => $status !== '' ? $status : null,
+            'locationName' => $loc['name'] ?? null,
+            'location' => [
+                'name' => $loc['name'] ?? null,
+                'currency' => $currency !== '' ? $currency : null,
+                'country' => $country !== '' ? $country : null,
+                'status' => $status !== '' ? $status : null,
+            ],
+            'error' => $cadEligible ? null : "Square location ({$locationId}) is status={$status}, currency={$currency}. Active CAD location required.",
         ]);
     }
 
@@ -1469,10 +1565,48 @@ final class AdminRoutes
                 Response::error('Invalid settings payload', 400);
             }
             $current = StoreHelpers::getWebsiteSettings();
+
+            $nextAppId = array_key_exists('square_application_id', $incoming)
+                ? trim((string) ($incoming['square_application_id'] ?? ''))
+                : trim((string) ($current['square_application_id'] ?? ''));
+            $nextLocId = array_key_exists('square_location_id', $incoming)
+                ? trim((string) ($incoming['square_location_id'] ?? ''))
+                : trim((string) ($current['square_location_id'] ?? ''));
+            $nextEnv = array_key_exists('square_environment', $incoming)
+                ? (strtolower((string) ($incoming['square_environment'] ?? 'production')) === 'sandbox' ? 'sandbox' : 'production')
+                : ((string) ($current['square_environment'] ?? 'production'));
+
+            $clearToken = Mappers::asBool($incoming['clear_square_access_token'] ?? false);
+            $newTokenInput = isset($incoming['square_access_token']) && is_string($incoming['square_access_token'])
+                ? trim($incoming['square_access_token'])
+                : '';
+
             $merged = array_merge($current, $incoming, [
                 'currency' => 'CAD',
                 'flutterwave_cad_verified' => Env::bool('FLUTTERWAVE_CAD_VERIFIED', false) && Mappers::asBool($incoming['flutterwave_cad_verified'] ?? false),
+                'square_application_id' => $nextAppId,
+                'square_application_id_cleared' => array_key_exists('square_application_id', $incoming) && $nextAppId === '',
+                'square_location_id' => $nextLocId,
+                'square_location_id_cleared' => array_key_exists('square_location_id', $incoming) && $nextLocId === '',
+                'square_environment' => $nextEnv,
             ]);
+
+            unset(
+                $merged['square_access_token_configured'],
+                $merged['square_access_token_masked'],
+                $merged['clear_square_access_token']
+            );
+
+            if ($clearToken) {
+                $merged['square_access_token'] = '';
+                $merged['square_access_token_cleared'] = true;
+            } elseif ($newTokenInput !== '') {
+                $merged['square_access_token'] = $newTokenInput;
+                $merged['square_access_token_cleared'] = false;
+            } elseif (($current['square_access_token'] ?? '') !== '') {
+                $merged['square_access_token'] = $current['square_access_token'];
+            }
+
             $saved = StoreHelpers::saveWebsiteSettings($merged);
             Auth::recordAuditLog('admin', $admin['id'], $admin['email'], 'SETTINGS_UPDATED', 'website_settings', 'store_config');
             Response::json(['settings' => $saved]);

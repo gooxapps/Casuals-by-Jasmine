@@ -410,7 +410,15 @@ export function AdminOrdersModule() {
                           WhatsApp
                         </span>
                       ) : (
-                        <span>Online</span>
+                        <span className="capitalize">
+                          {o.payment_method === 'bank_transfer'
+                            ? 'Bank Transfer'
+                            : o.payment_method === 'pay_on_delivery'
+                              ? 'Pay on Delivery'
+                              : o.payment_method === 'square'
+                                ? 'Square'
+                                : 'Online'}
+                        </span>
                       )}
                     </td>
                     <td className="py-3 px-4 font-medium">{o.payment_status}</td>
@@ -449,6 +457,23 @@ export function AdminOrdersModule() {
               <div className="text-neutral-600">
                 {selected.address_line}, {selected.city}, {selected.province_state},{' '}
                 {selected.country} {selected.postal_code}
+              </div>
+              <div className="flex flex-wrap gap-2 pt-1.5 text-[11px]">
+                <span className="px-2 py-0.5 rounded bg-neutral-100 font-semibold">
+                  Payment:{' '}
+                  {selected.payment_method === 'bank_transfer'
+                    ? 'Bank Transfer'
+                    : selected.payment_method === 'pay_on_delivery'
+                      ? 'Pay on Delivery'
+                      : selected.payment_method === 'square'
+                        ? 'Square Card'
+                        : selected.payment_method === 'whatsapp'
+                          ? 'WhatsApp'
+                          : selected.payment_method}
+                </span>
+                <span className="px-2 py-0.5 rounded bg-[#FFF1F6] text-[#D4145A] font-semibold">
+                  Delivery: {selected.shipping_method_name || 'Standard Shipping'}
+                </span>
               </div>
               {selected.notes && (
                 <div className="pt-1 text-neutral-700 italic">Notes: {selected.notes}</div>

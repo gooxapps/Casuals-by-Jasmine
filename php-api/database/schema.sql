@@ -171,7 +171,7 @@ CREATE TABLE IF NOT EXISTS `orders` (
   KEY `idx_orders_status` (`order_status`, `payment_status`),
   CONSTRAINT `fk_orders_customer` FOREIGN KEY (`customer_id`) REFERENCES `customers`(`id`) ON DELETE SET NULL,
   CONSTRAINT `chk_orders_channel` CHECK (`order_channel` IN ('online', 'whatsapp')),
-  CONSTRAINT `chk_orders_payment_method` CHECK (`payment_method` IN ('square', 'flutterwave', 'whatsapp', 'manual')),
+  CONSTRAINT `chk_orders_payment_method` CHECK (`payment_method` IN ('square', 'bank_transfer', 'pay_on_delivery', 'flutterwave', 'whatsapp', 'manual')),
   CONSTRAINT `chk_orders_payment_status` CHECK (`payment_status` IN ('Pending', 'Successful', 'Failed', 'Refunded')),
   CONSTRAINT `chk_orders_order_status` CHECK (`order_status` IN ('Awaiting Payment', 'Payment Pending', 'Paid', 'Processing', 'Shipped', 'Delivered', 'Cancelled', 'Refunded'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  Eye,
+  EyeOff,
   Plus,
   Save,
   Shield,
@@ -1006,42 +1008,109 @@ export function AdminSettingsModule({ mode = 'settings' }: { mode?: 'settings' |
   const { adminToken, refreshStorefront, showToast } = useStore();
   const [settings, setSettings] = useState<WebsiteSettings | null>(null);
   const [subscribers, setSubscribers] = useState<any[]>([]);
-  const [flwEnvConfigured, setFlwEnvConfigured] = useState(false);
-  const [flwCadEnvVerified, setFlwCadEnvVerified] = useState(false);
   const [sqServerConfigured, setSqServerConfigured] = useState(false);
+  const [sqAppConfigured, setSqAppConfigured] = useState(false);
   const [sqLocationConfigured, setSqLocationConfigured] = useState(false);
+  const [sqAccessTokenInput, setSqAccessTokenInput] = useState('');
+  const [sqShowToken, setSqShowToken] = useState(false);
+  const [sqClearToken, setSqClearToken] = useState(false);
+  const [sqSaving, setSqSaving] = useState(false);
+  const [sqVerifying, setSqVerifying] = useState(false);
+  const [sqVerifyStatus, setSqVerifyStatus] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
   const [uploadingOg, setUploadingOg] = useState(false);
 
+  const loadSettings = async () => {
+    const r = await fetch(apiUrl('/api/admin/settings'), {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    if (!r.ok) return;
+    const d = await r.json();
+    setSettings(d.settings);
+    setSubscribers(d.subscribers || []);
+    setSqServerConfigured(Boolean(d.squareServerConfigured));
+    setSqAppConfigured(Boolean(d.squareApplicationConfigured));
+    setSqLocationConfigured(Boolean(d.squareLocationConfigured));
+  };
+
   useEffect(() => {
-    fetch(apiUrl('/api/admin/settings'), { headers: { Authorization: `Bearer ${adminToken}` } })
-      .then((r) => r.json())
-      .then((d) => {
-        setSettings(d.settings);
-        setSubscribers(d.subscribers || []);
-        setFlwEnvConfigured(Boolean(d.flutterwaveServerConfigured));
-        setFlwCadEnvVerified(Boolean(d.flutterwaveCadEnvVerified));
-        setSqServerConfigured(Boolean(d.squareServerConfigured));
-        setSqLocationConfigured(Boolean(d.squareLocationConfigured));
-      });
+    loadSettings();
   }, [adminToken]);
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleVerifySquare = async () => {
+    if (!adminToken) return;
+    setSqVerifying(true);
+    setSqVerifyStatus(null);
+    try {
+      const res = await fetch(apiUrl('/api/admin/square/verify'), {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      const d = await res.json();
+      if (res.ok && (d.ok || d.cadEligible)) {
+        const locName = d.location?.name || d.locationName || 'Square Location';
+        const locCurr = d.location?.currency || d.currency || 'CAD';
+        const envName = d.environment || settings?.square_environment || 'production';
+        const msg = `Connected: ${locName} (${locCurr} · ${envName})`;
+        setSqVerifyStatus({ ok: true, message: msg });
+        showToast(msg, 'success');
+      } else {
+        const msg = d.error || 'Could not verify Square connection.';
+        setSqVerifyStatus({ ok: false, message: msg });
+        showToast(msg, 'error');
+      }
+    } catch (err: any) {
+      const msg = err?.message || 'Square verification request failed.';
+      setSqVerifyStatus({ ok: false, message: msg });
+      showToast(msg, 'error');
+    } finally {
+      setSqVerifying(false);
+    }
+  };
+
+  const persistSettings = async (overridePayload?: Record<string, any>, successMsg = 'Settings saved.') => {
     if (!settings) return;
+    const payload: Record<string, any> = {
+      ...settings,
+      ...(overridePayload || {}),
+    };
+    if (!overridePayload || overridePayload.clear_square_access_token === undefined) {
+      if (sqClearToken) {
+        payload.clear_square_access_token = true;
+      } else if (sqAccessTokenInput.trim() !== '') {
+        payload.square_access_token = sqAccessTokenInput.trim();
+      }
+    }
+
     const res = await fetch(apiUrl('/api/admin/settings'), {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${adminToken}`,
       },
-      body: JSON.stringify({ settings }),
+      body: JSON.stringify({ settings: payload }),
     });
     if (res.ok) {
-      showToast('Settings saved.', 'success');
+      const data = await res.json();
+      if (data.settings) {
+        setSettings(data.settings);
+        setSqServerConfigured(Boolean(data.settings.square_access_token_configured));
+        setSqAppConfigured(Boolean(data.settings.square_application_id));
+        setSqLocationConfigured(Boolean(data.settings.square_location_id));
+      }
+      setSqAccessTokenInput('');
+      setSqClearToken(false);
+      showToast(successMsg, 'success');
       refreshStorefront();
     } else {
       showToast('Failed to save settings', 'error');
     }
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await persistSettings();
   };
 
   if (!settings) return <div className="text-sm text-neutral-500">Loading settings...</div>;
@@ -1136,11 +1205,11 @@ export function AdminSettingsModule({ mode = 'settings' }: { mode?: 'settings' |
       id: `ship_${Date.now()}`,
       country: 'CA',
       country_name: 'Canada',
-      method_name: 'Standard Shipping',
+      method_name: 'Door-to-Door Home Delivery',
       rate_cents: 1500,
       free_threshold_cents: 20000,
-      description: 'Tracked parcel delivery',
-      estimated_delivery: '',
+      description: 'Delivered directly to your home or office door with tracking.',
+      estimated_delivery: '3-5 business days',
       is_active: true,
     };
     setSettings({ ...settings, shipping_zones: [...settings.shipping_zones, newZone] });
@@ -1165,7 +1234,7 @@ export function AdminSettingsModule({ mode = 'settings' }: { mode?: 'settings' |
         <div>
           <h1 className="text-xl font-bold">Website Settings</h1>
           <p className="text-xs text-neutral-500">
-            Configure store contact, WhatsApp, social links, shipping zones, tax rules, and payments.
+            Configure store contact, WhatsApp, shipping/delivery methods, tax rules, and payments.
           </p>
         </div>
         <button
@@ -1249,102 +1318,220 @@ export function AdminSettingsModule({ mode = 'settings' }: { mode?: 'settings' |
         </div>
       </div>
 
-      {/* Shipping Zones */}
+      {/* Shipping & Delivery Methods */}
       <div className="bg-white rounded-2xl border border-black/8 p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold">Shipping Zones & CAD Rates</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold">Shipping & Delivery Methods (Canada & USA)</h2>
+            <p className="text-xs text-neutral-500">
+              Add, edit, enable/disable, or remove Door-to-Door Home Delivery, Same-Day, Express Courier, Standard Parcel, or Local Pickup. Customers choose from active options at checkout.
+            </p>
+          </div>
           <button
             type="button"
             onClick={addShippingZone}
-            className="text-xs font-semibold text-[#D4145A] hover:underline"
+            className="px-3 py-1.5 rounded-lg bg-[#FFF1F6] text-xs font-semibold text-[#D4145A] hover:bg-[#ffe1ec]"
           >
-            + Add Shipping Zone
+            + Add Delivery Method
           </button>
+        </div>
+        <div className="flex flex-wrap gap-2 text-[11px]">
+          <span className="text-neutral-500 self-center">Quick add preset:</span>
+          {[
+            {
+              label: '+ Door-to-Door (CA)',
+              country: 'CA' as const,
+              method_name: 'Door-to-Door Home Delivery',
+              rate_cents: 1500,
+              free_threshold_cents: 15000,
+              estimated_delivery: '3-5 Business Days',
+              description: 'Direct doorstep courier delivery to your home or office across Canada',
+            },
+            {
+              label: '+ Same-Day Door-to-Door',
+              country: 'CA' as const,
+              method_name: 'Same-Day / Next-Day Door-to-Door',
+              rate_cents: 2200,
+              free_threshold_cents: 25000,
+              estimated_delivery: '1-2 Business Days',
+              description: 'Priority local door-to-door hand delivery',
+            },
+            {
+              label: '+ Express Courier',
+              country: 'CA' as const,
+              method_name: 'Express Courier Delivery',
+              rate_cents: 2800,
+              free_threshold_cents: 30000,
+              estimated_delivery: '1-2 Business Days',
+              description: 'Priority tracked air courier straight to your door',
+            },
+            {
+              label: '+ Local Pickup',
+              country: 'CA' as const,
+              method_name: 'Local Pickup (Boutique Pickup)',
+              rate_cents: 0,
+              free_threshold_cents: null,
+              estimated_delivery: 'Ready in 24 Hours',
+              description: 'Collect your order directly from Casuals by Jasmine',
+            },
+            {
+              label: '+ Door-to-Door (USA)',
+              country: 'US' as const,
+              method_name: 'Door-to-Door Home Delivery (USA)',
+              rate_cents: 2500,
+              free_threshold_cents: 25000,
+              estimated_delivery: '4-7 Business Days',
+              description: 'Cross-border tracked courier straight to your US doorstep',
+            },
+          ].map((preset) => (
+            <button
+              key={preset.label}
+              type="button"
+              onClick={() =>
+                setSettings({
+                  ...settings,
+                  shipping_zones: [
+                    ...settings.shipping_zones,
+                    {
+                      id: `ship_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+                      country: preset.country,
+                      country_name: preset.country === 'US' ? 'United States' : 'Canada',
+                      method_name: preset.method_name,
+                      rate_cents: preset.rate_cents,
+                      free_threshold_cents: preset.free_threshold_cents,
+                      description: preset.description,
+                      estimated_delivery: preset.estimated_delivery,
+                      is_active: true,
+                    },
+                  ],
+                })
+              }
+              className="px-2.5 py-1 rounded-md border border-black/10 bg-[#FAFAFA] hover:border-[#D4145A] text-neutral-700 font-medium"
+            >
+              {preset.label}
+            </button>
+          ))}
         </div>
         {settings.shipping_zones.length === 0 ? (
           <p className="text-xs text-neutral-500">
-            No shipping zones configured yet. Add Canada or USA shipping methods to calculate
-            rates automatically at checkout.
+            No shipping methods configured yet. Add Canada or USA delivery options to let customers select a shipping method at checkout.
           </p>
         ) : (
           <div className="space-y-3">
             {settings.shipping_zones.map((z, idx) => (
-              <div key={z.id} className="grid grid-cols-2 sm:grid-cols-6 gap-2 items-center bg-[#F8F8F8] p-3 rounded-xl text-xs">
-                <select
-                  value={z.country}
-                  onChange={(e) => {
-                    const next = [...settings.shipping_zones];
-                    next[idx] = {
-                      ...z,
-                      country: e.target.value as 'CA' | 'US',
-                      country_name: e.target.value === 'US' ? 'United States' : 'Canada',
-                    };
-                    setSettings({ ...settings, shipping_zones: next });
-                  }}
-                  className="px-2 py-1.5 rounded border bg-white"
-                >
-                  <option value="CA">Canada</option>
-                  <option value="US">USA</option>
-                </select>
+              <div
+                key={z.id}
+                className={`rounded-xl border p-3.5 text-xs space-y-2.5 ${
+                  z.is_active !== false
+                    ? 'bg-[#F8F8F8] border-black/10'
+                    : 'bg-neutral-50 border-black/5 opacity-75'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-2 font-semibold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={z.is_active !== false}
+                      onChange={(e) => {
+                        const next = [...settings.shipping_zones];
+                        next[idx] = { ...z, is_active: e.target.checked };
+                        setSettings({ ...settings, shipping_zones: next });
+                      }}
+                    />
+                    <span>
+                      {z.is_active !== false ? 'Active (Shown at Checkout)' : 'Disabled (Hidden)'}
+                    </span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSettings({
+                        ...settings,
+                        shipping_zones: settings.shipping_zones.filter((_, i) => i !== idx),
+                      })
+                    }
+                    className="text-red-600 font-semibold hover:underline"
+                  >
+                    Remove
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-6 gap-2 items-center">
+                  <select
+                    value={z.country}
+                    onChange={(e) => {
+                      const next = [...settings.shipping_zones];
+                      next[idx] = {
+                        ...z,
+                        country: e.target.value as 'CA' | 'US',
+                        country_name: e.target.value === 'US' ? 'United States' : 'Canada',
+                      };
+                      setSettings({ ...settings, shipping_zones: next });
+                    }}
+                    className="px-2.5 py-1.5 rounded border bg-white"
+                  >
+                    <option value="CA">Canada</option>
+                    <option value="US">USA</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={z.method_name}
+                    onChange={(e) => {
+                      const next = [...settings.shipping_zones];
+                      next[idx] = { ...z, method_name: e.target.value };
+                      setSettings({ ...settings, shipping_zones: next });
+                    }}
+                    placeholder="Method (e.g. Door-to-Door Home Delivery)"
+                    className="sm:col-span-2 px-2.5 py-1.5 rounded border bg-white font-semibold"
+                  />
+                  <input
+                    type="text"
+                    value={centsToInputDollars(z.rate_cents)}
+                    onChange={(e) => {
+                      const next = [...settings.shipping_zones];
+                      next[idx] = { ...z, rate_cents: dollarsToCents(e.target.value) };
+                      setSettings({ ...settings, shipping_zones: next });
+                    }}
+                    placeholder="Rate CAD (0 for free)"
+                    className="px-2.5 py-1.5 rounded border bg-white tabular-nums"
+                  />
+                  <input
+                    type="text"
+                    value={z.free_threshold_cents ? centsToInputDollars(z.free_threshold_cents) : ''}
+                    onChange={(e) => {
+                      const next = [...settings.shipping_zones];
+                      next[idx] = {
+                        ...z,
+                        free_threshold_cents: e.target.value ? dollarsToCents(e.target.value) : null,
+                      };
+                      setSettings({ ...settings, shipping_zones: next });
+                    }}
+                    placeholder="Free over CAD"
+                    className="px-2.5 py-1.5 rounded border bg-white tabular-nums"
+                  />
+                  <input
+                    type="text"
+                    value={z.estimated_delivery}
+                    onChange={(e) => {
+                      const next = [...settings.shipping_zones];
+                      next[idx] = { ...z, estimated_delivery: e.target.value };
+                      setSettings({ ...settings, shipping_zones: next });
+                    }}
+                    placeholder="Window (e.g. 2-4 days)"
+                    className="px-2.5 py-1.5 rounded border bg-white"
+                  />
+                </div>
                 <input
                   type="text"
-                  value={z.method_name}
+                  value={z.description || ''}
                   onChange={(e) => {
                     const next = [...settings.shipping_zones];
-                    next[idx] = { ...z, method_name: e.target.value };
+                    next[idx] = { ...z, description: e.target.value };
                     setSettings({ ...settings, shipping_zones: next });
                   }}
-                  placeholder="Method Name"
-                  className="px-2 py-1.5 rounded border bg-white"
+                  placeholder="Customer-facing description (e.g. Delivered right to your door with signature confirmation)"
+                  className="w-full px-2.5 py-1.5 rounded border bg-white"
                 />
-                <input
-                  type="text"
-                  value={centsToInputDollars(z.rate_cents)}
-                  onChange={(e) => {
-                    const next = [...settings.shipping_zones];
-                    next[idx] = { ...z, rate_cents: dollarsToCents(e.target.value) };
-                    setSettings({ ...settings, shipping_zones: next });
-                  }}
-                  placeholder="Rate CAD"
-                  className="px-2 py-1.5 rounded border bg-white tabular-nums"
-                />
-                <input
-                  type="text"
-                  value={z.free_threshold_cents ? centsToInputDollars(z.free_threshold_cents) : ''}
-                  onChange={(e) => {
-                    const next = [...settings.shipping_zones];
-                    next[idx] = {
-                      ...z,
-                      free_threshold_cents: e.target.value ? dollarsToCents(e.target.value) : null,
-                    };
-                    setSettings({ ...settings, shipping_zones: next });
-                  }}
-                  placeholder="Free over CAD"
-                  className="px-2 py-1.5 rounded border bg-white tabular-nums"
-                />
-                <input
-                  type="text"
-                  value={z.estimated_delivery}
-                  onChange={(e) => {
-                    const next = [...settings.shipping_zones];
-                    next[idx] = { ...z, estimated_delivery: e.target.value };
-                    setSettings({ ...settings, shipping_zones: next });
-                  }}
-                  placeholder="Est. window"
-                  className="px-2 py-1.5 rounded border bg-white"
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSettings({
-                      ...settings,
-                      shipping_zones: settings.shipping_zones.filter((_, i) => i !== idx),
-                    })
-                  }
-                  className="text-red-600 font-semibold"
-                >
-                  Remove
-                </button>
               </div>
             ))}
           </div>
@@ -1438,139 +1625,394 @@ export function AdminSettingsModule({ mode = 'settings' }: { mode?: 'settings' |
         )}
       </div>
 
-      {/* Flutterwave Configuration & CAD Eligibility */}
-      <div className="bg-white rounded-2xl border border-black/8 p-6 space-y-4">
-        <h2 className="text-sm font-bold">Flutterwave Payment Gateway (CAD Compliance)</h2>
-        <div
-          className={`p-4 rounded-xl border text-xs flex items-start gap-3 ${
-            flwEnvConfigured && flwCadEnvVerified
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-              : 'bg-amber-50 border-amber-200 text-amber-900'
-          }`}
-        >
-          {flwEnvConfigured && flwCadEnvVerified ? (
-            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-          ) : (
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-          )}
-          <div>
-            <p className="font-semibold">
-              {flwEnvConfigured && flwCadEnvVerified
-                ? 'Server environment confirmed: FLUTTERWAVE_SECRET_KEY & FLUTTERWAVE_CAD_VERIFIED=true'
-                : 'Live Flutterwave CAD checkout is currently disabled.'}
-            </p>
-            <p className="mt-1">
-              To activate online CAD payments, confirm your Flutterwave merchant account supports
-              CAD settlement in Canada, then set <code>FLUTTERWAVE_SECRET_KEY</code>,{' '}
-              <code>FLUTTERWAVE_WEBHOOK_HASH</code>, and <code>FLUTTERWAVE_CAD_VERIFIED=true</code>{' '}
-              in your server environment variables. Secret keys are never stored in the browser.
-            </p>
+      {/* Payment Gateways & Methods (4 Configurable Options) */}
+      <div className="space-y-4">
+        {/* 1. Square Payments (Default Primary Gateway) */}
+        <div className="bg-white rounded-2xl border border-black/8 p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-bold">1. Square Payments Gateway (Canada / CAD)</h2>
+              <span className="px-2 py-0.5 rounded bg-[#FFF1F6] text-[#D4145A] text-[10px] font-bold uppercase tracking-wider">
+                Default Gateway
+              </span>
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settings.square_enabled !== false}
+                onChange={(e) =>
+                  setSettings({ ...settings, square_enabled: e.target.checked })
+                }
+              />
+              <span>{settings.square_enabled !== false ? 'Active' : 'Disabled'}</span>
+            </label>
           </div>
-        </div>
-        <div className="flex flex-wrap gap-6 text-xs font-medium">
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={settings.flutterwave_enabled}
-              onChange={(e) =>
-                setSettings({ ...settings, flutterwave_enabled: e.target.checked })
-              }
-            />
-            <span>Enable Flutterwave Checkout (when server CAD verified)</span>
-          </label>
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              disabled={!flwCadEnvVerified}
-              checked={settings.flutterwave_cad_verified}
-              onChange={(e) =>
-                setSettings({ ...settings, flutterwave_cad_verified: e.target.checked })
-              }
-            />
-            <span>Merchant CAD Currency & Settlement Confirmed</span>
-          </label>
-        </div>
-      </div>
 
-      {/* Square Payments Integration */}
-      <div className="bg-white rounded-2xl border border-black/8 p-6 space-y-4">
-        <h2 className="text-sm font-bold">Square Payments Gateway (Canada / CAD)</h2>
-        <div
-          className={`p-4 rounded-xl border text-xs flex items-start gap-3 ${
-            sqServerConfigured && sqLocationConfigured
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-              : 'bg-amber-50 border-amber-200 text-amber-900'
-          }`}
-        >
-          {sqServerConfigured && sqLocationConfigured ? (
-            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-          ) : (
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-          )}
-          <div>
-            <p className="font-semibold">
-              {sqServerConfigured && sqLocationConfigured
-                ? `Square server credentials confirmed (${settings.square_environment || 'sandbox'})`
-                : 'Square card checkout is currently disabled or missing server credentials.'}
-            </p>
-            <p className="mt-1">
-              To accept secure card payments with Square Web Payments SDK, configure{' '}
-              <code>SQUARE_ACCESS_TOKEN</code>, <code>SQUARE_APPLICATION_ID</code>,{' '}
-              <code>SQUARE_LOCATION_ID</code>, and <code>SQUARE_ENVIRONMENT</code> (sandbox or production)
-              in your server environment variables. Secret access tokens are never exposed to the browser.
-            </p>
+          <div
+            className={`p-4 rounded-xl border text-xs flex items-start gap-3 ${
+              (sqServerConfigured || Boolean(settings.square_access_token_configured)) &&
+              !sqClearToken &&
+              Boolean(settings.square_location_id || sqLocationConfigured) &&
+              Boolean(settings.square_application_id || sqAppConfigured)
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                : 'bg-amber-50 border-amber-200 text-amber-900'
+            }`}
+          >
+            {(sqServerConfigured || Boolean(settings.square_access_token_configured)) &&
+            !sqClearToken &&
+            Boolean(settings.square_location_id || sqLocationConfigured) ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            )}
+            <div className="space-y-1">
+              <p className="font-semibold">
+                {(sqServerConfigured || Boolean(settings.square_access_token_configured)) && !sqClearToken
+                  ? `Square API configured (${settings.square_environment || 'production'}${
+                      settings.square_access_token_masked
+                        ? ` · Token: ${settings.square_access_token_masked}`
+                        : ''
+                    })`
+                  : 'Square Access Token is currently not set.'}
+              </p>
+              <p>
+                Add, edit, or remove your Square Application ID, Location ID, and Access Token below
+                (saved directly to the database on the server; secret access tokens are masked and
+                never sent to storefront shoppers).
+              </p>
+            </div>
           </div>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-semibold mb-1">Square Application ID</label>
-            <input
-              type="text"
-              value={settings.square_application_id || ''}
-              onChange={(e) =>
-                setSettings({ ...settings, square_application_id: e.target.value })
-              }
-              placeholder="sandbox-sq0idb-..."
-              className="w-full px-3 py-2 rounded-lg border border-black/15 text-xs font-mono"
-            />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs font-semibold">Square Application ID</label>
+                {settings.square_application_id && (
+                  <button
+                    type="button"
+                    onClick={() => setSettings({ ...settings, square_application_id: '' })}
+                    className="text-[11px] text-red-600 hover:underline font-medium"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+              <input
+                type="text"
+                value={settings.square_application_id || ''}
+                onChange={(e) =>
+                  setSettings({ ...settings, square_application_id: e.target.value })
+                }
+                placeholder="sq0idp-... or sandbox-sq0idb-..."
+                className="w-full px-3 py-2 rounded-lg border border-black/15 text-xs font-mono"
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs font-semibold">Square Location ID</label>
+                {settings.square_location_id && (
+                  <button
+                    type="button"
+                    onClick={() => setSettings({ ...settings, square_location_id: '' })}
+                    className="text-[11px] text-red-600 hover:underline font-medium"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+              <input
+                type="text"
+                value={settings.square_location_id || ''}
+                onChange={(e) =>
+                  setSettings({ ...settings, square_location_id: e.target.value })
+                }
+                placeholder="L9YE0DK6Q2NRS"
+                className="w-full px-3 py-2 rounded-lg border border-black/15 text-xs font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold mb-1">Square Environment</label>
+              <select
+                value={settings.square_environment || 'production'}
+                onChange={(e) =>
+                  setSettings({ ...settings, square_environment: e.target.value })
+                }
+                className="w-full px-3 py-2 rounded-lg border border-black/15 text-xs bg-white"
+              >
+                <option value="production">Production (Live)</option>
+                <option value="sandbox">Sandbox (Testing)</option>
+              </select>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs font-semibold">Square Access Token</label>
+                {(sqServerConfigured || settings.square_access_token_configured || sqAccessTokenInput) && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setSqAccessTokenInput('');
+                      setSqClearToken(true);
+                      setSqSaving(true);
+                      try {
+                        await persistSettings(
+                          { clear_square_access_token: true, square_access_token: '' },
+                          'Square Access Token removed from database.'
+                        );
+                      } finally {
+                        setSqSaving(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] text-red-600 hover:underline font-medium"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span>Remove Token</span>
+                  </button>
+                )}
+              </div>
+              <div className="relative">
+                <input
+                  type={sqShowToken ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  value={sqAccessTokenInput}
+                  onChange={(e) => {
+                    setSqAccessTokenInput(e.target.value);
+                    if (sqClearToken) setSqClearToken(false);
+                  }}
+                  placeholder={
+                    settings.square_access_token_configured && !sqClearToken
+                      ? `Saved (${settings.square_access_token_masked || '••••••••'}) — enter new token to replace`
+                      : 'EAAAl-... (paste Production or Sandbox Access Token)'
+                  }
+                  className="w-full pl-3 pr-9 py-2 rounded-lg border border-black/15 text-xs font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={() => setSqShowToken((v) => !v)}
+                  className="absolute right-2.5 top-2 text-neutral-500 hover:text-neutral-800"
+                  title={sqShowToken ? 'Hide token' : 'Show token'}
+                >
+                  {sqShowToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
           </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1">Square Location ID</label>
-            <input
-              type="text"
-              value={settings.square_location_id || ''}
-              onChange={(e) =>
-                setSettings({ ...settings, square_location_id: e.target.value })
-              }
-              placeholder="L..."
-              className="w-full px-3 py-2 rounded-lg border border-black/15 text-xs font-mono"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1">Square Environment</label>
-            <select
-              value={settings.square_environment || 'sandbox'}
-              onChange={(e) =>
-                setSettings({ ...settings, square_environment: e.target.value })
-              }
-              className="w-full px-3 py-2 rounded-lg border border-black/15 text-xs bg-white"
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <button
+              type="button"
+              disabled={sqSaving}
+              onClick={async () => {
+                setSqSaving(true);
+                try {
+                  await persistSettings(undefined, 'Square API credentials saved to database.');
+                } finally {
+                  setSqSaving(false);
+                }
+              }}
+              className="px-4 py-2 rounded-lg bg-[#D4145A] text-white text-xs font-semibold disabled:opacity-50"
             >
-              <option value="sandbox">Sandbox (Testing)</option>
-              <option value="production">Production (Live)</option>
-            </select>
+              {sqSaving ? 'Saving Square APIs...' : 'Save Square APIs'}
+            </button>
+            <button
+              type="button"
+              onClick={handleVerifySquare}
+              disabled={sqVerifying}
+              className="px-4 py-2 rounded-lg border border-black/15 hover:border-[#D4145A] text-xs font-semibold bg-white disabled:opacity-50"
+            >
+              {sqVerifying ? 'Verifying Square...' : 'Verify Square Connection'}
+            </button>
+            {sqVerifyStatus && (
+              <span
+                className={`text-xs font-semibold ${
+                  sqVerifyStatus.ok ? 'text-emerald-700' : 'text-red-600'
+                }`}
+              >
+                {sqVerifyStatus.message}
+              </span>
+            )}
           </div>
         </div>
-        <div className="flex flex-wrap gap-6 text-xs font-medium pt-2">
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={Boolean(settings.square_enabled)}
-              onChange={(e) =>
-                setSettings({ ...settings, square_enabled: e.target.checked })
-              }
-            />
-            <span>Enable Square Card Checkout</span>
-          </label>
+
+        {/* 2. Bank Transfer / Interac e-Transfer (Manual Configuration) */}
+        <div className="bg-white rounded-2xl border border-black/8 p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold">2. Bank Transfer / Interac e-Transfer</h2>
+              <p className="text-xs text-neutral-500">
+                Add or edit your bank details manually. Shown to customers at checkout and on their order receipt when active.
+              </p>
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settings.bank_transfer_enabled !== false}
+                onChange={(e) =>
+                  setSettings({ ...settings, bank_transfer_enabled: e.target.checked })
+                }
+              />
+              <span>{settings.bank_transfer_enabled !== false ? 'Active' : 'Disabled'}</span>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold mb-1">Checkout Option Title</label>
+              <input
+                type="text"
+                value={settings.bank_transfer_label || ''}
+                onChange={(e) =>
+                  setSettings({ ...settings, bank_transfer_label: e.target.value })
+                }
+                placeholder="Bank Transfer / Interac e-Transfer"
+                className="w-full px-3 py-2 rounded-lg border border-black/15 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Interac e-Transfer Email</label>
+              <input
+                type="email"
+                value={settings.bank_etransfer_email || ''}
+                onChange={(e) =>
+                  setSettings({ ...settings, bank_etransfer_email: e.target.value })
+                }
+                placeholder="payments@casualsbyjasmine.com"
+                className="w-full px-3 py-2 rounded-lg border border-black/15 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Bank Name</label>
+              <input
+                type="text"
+                value={settings.bank_name || ''}
+                onChange={(e) =>
+                  setSettings({ ...settings, bank_name: e.target.value })
+                }
+                placeholder="e.g. RBC Royal Bank / TD Canada Trust"
+                className="w-full px-3 py-2 rounded-lg border border-black/15 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Account Holder / Business Name</label>
+              <input
+                type="text"
+                value={settings.bank_account_name || ''}
+                onChange={(e) =>
+                  setSettings({ ...settings, bank_account_name: e.target.value })
+                }
+                placeholder="Casuals by Jasmine (CBJ)"
+                className="w-full px-3 py-2 rounded-lg border border-black/15 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Account Number</label>
+              <input
+                type="text"
+                value={settings.bank_account_number || ''}
+                onChange={(e) =>
+                  setSettings({ ...settings, bank_account_number: e.target.value })
+                }
+                placeholder="Account Number"
+                className="w-full px-3 py-2 rounded-lg border border-black/15 text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Transit / Institution / Routing Info</label>
+              <input
+                type="text"
+                value={settings.bank_routing_info || ''}
+                onChange={(e) =>
+                  setSettings({ ...settings, bank_routing_info: e.target.value })
+                }
+                placeholder="Transit # / Institution # (optional)"
+                className="w-full px-3 py-2 rounded-lg border border-black/15 text-xs font-mono"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold mb-1">Customer Transfer Instructions</label>
+              <textarea
+                rows={2}
+                value={settings.bank_transfer_instructions || ''}
+                onChange={(e) =>
+                  setSettings({ ...settings, bank_transfer_instructions: e.target.value })
+                }
+                placeholder="Send payment via Interac e-Transfer or direct bank deposit and include your order reference number."
+                className="w-full px-3 py-2 rounded-lg border border-black/15 text-xs"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* 3. Pay on Delivery */}
+        <div className="bg-white rounded-2xl border border-black/8 p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold">3. Pay on Delivery</h2>
+              <p className="text-xs text-neutral-500">
+                Allow customers to pay by cash, card, or e-Transfer when their order arrives.
+              </p>
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settings.pay_on_delivery_enabled !== false}
+                onChange={(e) =>
+                  setSettings({ ...settings, pay_on_delivery_enabled: e.target.checked })
+                }
+              />
+              <span>{settings.pay_on_delivery_enabled !== false ? 'Active' : 'Disabled'}</span>
+            </label>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold mb-1">Checkout Option Title</label>
+              <input
+                type="text"
+                value={settings.pay_on_delivery_label || ''}
+                onChange={(e) =>
+                  setSettings({ ...settings, pay_on_delivery_label: e.target.value })
+                }
+                placeholder="Pay on Delivery"
+                className="w-full px-3 py-2 rounded-lg border border-black/15 text-xs"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold mb-1">Pay on Delivery Instructions</label>
+              <textarea
+                rows={2}
+                value={settings.pay_on_delivery_instructions || ''}
+                onChange={(e) =>
+                  setSettings({ ...settings, pay_on_delivery_instructions: e.target.value })
+                }
+                placeholder="Pay via cash, debit/credit tap, or Interac e-Transfer when your order arrives at your door."
+                className="w-full px-3 py-2 rounded-lg border border-black/15 text-xs"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* 4. Order via WhatsApp */}
+        <div className="bg-white rounded-2xl border border-black/8 p-6 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold">4. Order via WhatsApp</h2>
+              <p className="text-xs text-neutral-500">
+                Let customers place orders directly through WhatsApp ({settings.whatsapp_number || 'number configured above'}).
+              </p>
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settings.whatsapp_enabled !== false}
+                onChange={(e) =>
+                  setSettings({ ...settings, whatsapp_enabled: e.target.checked })
+                }
+              />
+              <span>{settings.whatsapp_enabled !== false ? 'Active' : 'Disabled'}</span>
+            </label>
+          </div>
         </div>
       </div>
 

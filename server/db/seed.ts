@@ -386,25 +386,91 @@ export const DEFAULT_SETTINGS: WebsiteSettings = {
   announcement_text_color: '#FFFFFF',
   shipping_zones: [
     {
-      id: 'sz_ca_standard',
+      id: 'sz_ca_door_to_door',
       country: 'CA',
       country_name: 'Canada',
-      method_name: 'Canada Standard Shipping',
-      description: 'Delivered via Express Courier (3-5 business days across Canada)',
+      method_name: 'Door-to-Door Home Delivery',
+      description: 'Direct doorstep courier delivery to your home or office across Canada',
       rate_cents: 1500,
       free_threshold_cents: 15000,
       estimated_delivery: '3-5 Business Days',
       is_active: true,
     },
     {
-      id: 'sz_us_standard',
+      id: 'sz_ca_same_day',
+      country: 'CA',
+      country_name: 'Canada',
+      method_name: 'Same-Day / Next-Day Door-to-Door',
+      description: 'Priority local door-to-door hand delivery for Greater Toronto & nearby areas',
+      rate_cents: 2200,
+      free_threshold_cents: 25000,
+      estimated_delivery: '1-2 Business Days',
+      is_active: true,
+    },
+    {
+      id: 'sz_ca_express',
+      country: 'CA',
+      country_name: 'Canada',
+      method_name: 'Express Courier Delivery',
+      description: 'Priority tracked air courier straight to your door across Canada',
+      rate_cents: 2800,
+      free_threshold_cents: 30000,
+      estimated_delivery: '1-2 Business Days',
+      is_active: true,
+    },
+    {
+      id: 'sz_ca_standard',
+      country: 'CA',
+      country_name: 'Canada',
+      method_name: 'Standard Tracked Parcel',
+      description: 'Affordable tracked ground shipping to your address or parcel locker',
+      rate_cents: 1200,
+      free_threshold_cents: 14000,
+      estimated_delivery: '5-7 Business Days',
+      is_active: true,
+    },
+    {
+      id: 'sz_ca_pickup',
+      country: 'CA',
+      country_name: 'Canada',
+      method_name: 'Local Pickup (Boutique Pickup)',
+      description: 'Collect your order directly from Casuals by Jasmine (pickup time confirmed after checkout)',
+      rate_cents: 0,
+      free_threshold_cents: null,
+      estimated_delivery: 'Ready in 24 Hours',
+      is_active: true,
+    },
+    {
+      id: 'sz_us_door_to_door',
       country: 'US',
       country_name: 'United States',
-      method_name: 'United States Standard Shipping',
-      description: 'Delivered via Cross-Border Priority Courier',
+      method_name: 'Door-to-Door Home Delivery (USA)',
+      description: 'Cross-border tracked courier straight to your US doorstep',
       rate_cents: 2500,
       free_threshold_cents: 25000,
       estimated_delivery: '4-7 Business Days',
+      is_active: true,
+    },
+    {
+      id: 'sz_us_express',
+      country: 'US',
+      country_name: 'United States',
+      method_name: 'Express Courier Delivery (USA)',
+      description: 'Fast tracked air shipping to your door across the United States',
+      rate_cents: 4000,
+      free_threshold_cents: 40000,
+      estimated_delivery: '2-3 Business Days',
+      is_active: true,
+    },
+    {
+      id: 'sz_us_standard',
+      country: 'US',
+      country_name: 'United States',
+      method_name: 'Standard Tracked Parcel (USA)',
+      description: 'Reliable economy tracked shipping across the United States',
+      rate_cents: 2000,
+      free_threshold_cents: 22000,
+      estimated_delivery: '6-10 Business Days',
       is_active: true,
     },
   ],
@@ -422,10 +488,24 @@ export const DEFAULT_SETTINGS: WebsiteSettings = {
   flutterwave_enabled: false,
   flutterwave_cad_verified: process.env.FLUTTERWAVE_CAD_VERIFIED === 'true',
   flutterwave_public_key: process.env.FLUTTERWAVE_PUBLIC_KEY || '',
-  square_enabled: Boolean(process.env.SQUARE_ACCESS_TOKEN),
-  square_application_id: process.env.SQUARE_APPLICATION_ID || '',
+  square_enabled: true,
+  square_application_id: process.env.SQUARE_APPLICATION_ID || 'sq0idp-u3VOYXwaRzvERP4uTb7LZA',
   square_location_id: process.env.SQUARE_LOCATION_ID || 'L9YE0DK6Q2NRS',
   square_environment: process.env.SQUARE_ENVIRONMENT || 'production',
+  bank_transfer_enabled: true,
+  bank_transfer_label: 'Bank Transfer / Interac e-Transfer',
+  bank_name: '',
+  bank_account_name: 'Casuals by Jasmine',
+  bank_account_number: '',
+  bank_routing_info: '',
+  bank_etransfer_email: '',
+  bank_transfer_instructions:
+    'Please transfer the exact CAD total and include your Order Reference (CBJ-...) in the memo/note. Your order is confirmed once transfer is verified.',
+  pay_on_delivery_enabled: true,
+  pay_on_delivery_label: 'Pay on Delivery',
+  pay_on_delivery_instructions:
+    'Pay with cash or mobile/card terminal when your order arrives at your doorstep. Please keep your Order Reference handy.',
+  whatsapp_enabled: true,
   seo_default_title: 'Casuals by Jasmine (CBJ) — Elegant African Fashion',
   seo_default_description:
     'Canadian-based African-inspired ready-to-wear fashion boutique. Elegance. Confidence. Comfort. Shipping across Canada & USA.',
@@ -551,20 +631,88 @@ async function runInitializeDatabase(): Promise<void> {
   if (dbDialect === 'postgres') {
     const sql = resolveNeonMigrationSql();
     await execRawSchema(sql);
+    await execRawSchema(`
+      DO $$
+      BEGIN
+        ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_payment_method_check;
+        ALTER TABLE orders ADD CONSTRAINT orders_payment_method_check
+          CHECK (payment_method IN ('square', 'bank_transfer', 'pay_on_delivery', 'flutterwave', 'whatsapp', 'manual'));
+      EXCEPTION WHEN OTHERS THEN NULL;
+      END $$;
+    `);
   } else {
     await execRawSchema(SQLITE_SCHEMA);
   }
 
-  // Seed Website Settings if missing
-  const existingSettings = await db.queryOne<{ key: string }>(
-    'SELECT key FROM website_settings WHERE key = $1',
+  // Seed Website Settings if missing, or run one-time v2 payment & shipping defaults upgrade
+  const existingSettings = await db.queryOne<{ key: string; value_json: string }>(
+    'SELECT key, value_json FROM website_settings WHERE key = $1',
     ['store_config']
   );
   if (!existingSettings) {
     await db.execute(
       'INSERT INTO website_settings (key, value_json) VALUES ($1, $2)',
-      ['store_config', JSON.stringify(DEFAULT_SETTINGS)]
+      [
+        'store_config',
+        JSON.stringify({
+          ...DEFAULT_SETTINGS,
+          payment_shipping_v2_migrated: true,
+          shipping_zones_v3_migrated: true,
+        }),
+      ]
     );
+  } else {
+    try {
+      const parsed = JSON.parse(existingSettings.value_json || '{}');
+      const needsAppIdBackfill =
+        (!parsed.square_application_id || String(parsed.square_application_id).trim() === '') &&
+        !parsed.square_application_id_cleared;
+      if (parsed && typeof parsed === 'object' && (!parsed.payment_shipping_v2_migrated || !parsed.shipping_zones_v3_migrated || needsAppIdBackfill)) {
+        const currentZones = Array.isArray(parsed.shipping_zones) ? parsed.shipping_zones : [];
+        const currentZoneIds = currentZones.map((z: any) => z?.id);
+        const starterIds = new Set([
+          'sz_ca_standard',
+          'sz_us_standard',
+          'sz_ca_door_to_door',
+          'sz_ca_same_day',
+          'sz_ca_express',
+          'sz_ca_pickup',
+          'sz_us_door_to_door',
+          'sz_us_express',
+        ]);
+        const isOnlyStarterZones =
+          currentZoneIds.length === 0 || currentZoneIds.every((id: string) => starterIds.has(id));
+
+        const upgraded = {
+          ...DEFAULT_SETTINGS,
+          ...parsed,
+          square_enabled:
+            parsed.payment_shipping_v2_migrated
+              ? (parsed.square_enabled !== undefined ? parsed.square_enabled : true)
+              : true,
+          square_application_id:
+            parsed.square_application_id_cleared
+              ? ''
+              : (String(parsed.square_application_id || '').trim() || DEFAULT_SETTINGS.square_application_id),
+          flutterwave_enabled: false,
+          bank_transfer_enabled:
+            parsed.bank_transfer_enabled !== undefined ? parsed.bank_transfer_enabled : true,
+          pay_on_delivery_enabled:
+            parsed.pay_on_delivery_enabled !== undefined ? parsed.pay_on_delivery_enabled : true,
+          whatsapp_enabled:
+            parsed.whatsapp_enabled !== undefined ? parsed.whatsapp_enabled : true,
+          shipping_zones: isOnlyStarterZones ? DEFAULT_SETTINGS.shipping_zones : currentZones,
+          payment_shipping_v2_migrated: true,
+          shipping_zones_v3_migrated: true,
+        };
+        await db.execute(
+          'UPDATE website_settings SET value_json = $1 WHERE key = $2',
+          [JSON.stringify(upgraded), 'store_config']
+        );
+      }
+    } catch {
+      // ignore malformed JSON
+    }
   }
 
   // Seed Collections if empty

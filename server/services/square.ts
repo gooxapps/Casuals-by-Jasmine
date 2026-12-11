@@ -83,9 +83,24 @@ export function getSquareServerStatus(): SquareServerStatus {
   };
 }
 
-export async function verifySquareLocationCad(forceRefresh = false): Promise<SquareLocationCheck> {
-  const cfg = getSquareServerConfig();
-  if (!cfg.configured) {
+export async function verifySquareLocationCad(
+  forceRefresh = false,
+  overrides?: { applicationId?: string; locationId?: string; environment?: string; accessToken?: string }
+): Promise<SquareLocationCheck> {
+  const baseCfg = getSquareServerConfig();
+  const environment: SquareEnvironment =
+    (overrides?.environment || baseCfg.environment).toLowerCase() === 'production'
+      ? 'production'
+      : 'sandbox';
+  const applicationId = (overrides?.applicationId ?? baseCfg.applicationId ?? '').trim();
+  const locationId = (overrides?.locationId ?? baseCfg.locationId ?? '').trim();
+  const accessToken = (overrides?.accessToken ?? baseCfg.accessToken ?? '').trim();
+  const apiBaseUrl =
+    environment === 'production'
+      ? 'https://connect.squareup.com'
+      : 'https://connect.squareupsandbox.com';
+
+  if (!accessToken || !applicationId || !locationId) {
     return {
       checked: false,
       cadEligible: false,
@@ -93,20 +108,20 @@ export async function verifySquareLocationCad(forceRefresh = false): Promise<Squ
       currency: null,
       status: null,
       locationName: null,
-      error: 'Square credentials are not fully configured in server environment variables.',
+      error: 'Square credentials are not fully configured (SQUARE_ACCESS_TOKEN, Application ID, and Location ID are required).',
     };
   }
 
-  const tokenDigest = crypto.createHash('sha256').update(cfg.accessToken).digest('hex').slice(0, 12);
-  const cacheKey = `${cfg.environment}:${cfg.locationId}:${tokenDigest}`;
+  const tokenDigest = crypto.createHash('sha256').update(accessToken).digest('hex').slice(0, 12);
+  const cacheKey = `${environment}:${locationId}:${tokenDigest}`;
   if (!forceRefresh && cachedLocationCheck && cachedLocationCheck.cacheKey === cacheKey && cachedLocationCheck.expiresAt > Date.now()) {
     return cachedLocationCheck.result;
   }
 
   try {
-    const resp = await fetch(`${cfg.apiBaseUrl}/v2/locations/${encodeURIComponent(cfg.locationId)}`, {
+    const resp = await fetch(`${apiBaseUrl}/v2/locations/${encodeURIComponent(locationId)}`, {
       headers: {
-        Authorization: `Bearer ${cfg.accessToken}`,
+        Authorization: `Bearer ${accessToken}`,
         'Square-Version': SQUARE_API_VERSION,
         Accept: 'application/json',
       },
@@ -145,7 +160,7 @@ export async function verifySquareLocationCad(forceRefresh = false): Promise<Squ
       ...(cadEligible
         ? {}
         : {
-            error: `Square location (${loc.name || cfg.locationId}) is status=${status}, currency=${currency}. Active CAD location required.`,
+            error: `Square location (${loc.name || locationId}) is status=${status}, currency=${currency}. Active CAD location required.`,
           }),
     };
     cachedLocationCheck = { cacheKey, expiresAt: Date.now() + 120_000, result };

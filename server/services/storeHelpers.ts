@@ -36,7 +36,84 @@ export function isSafeUrl(url: string): boolean {
   }
 }
 
-export async function getWebsiteSettings(): Promise<WebsiteSettings> {
+export function maskSecret(value: string): string {
+  const clean = String(value || '').trim();
+  if (!clean) return '';
+  if (clean.length <= 10) return '••••••••';
+  return `${clean.slice(0, 6)}••••••${clean.slice(-4)}`;
+}
+
+export function getEffectiveSquareCredentials(settings: WebsiteSettings & Record<string, any>) {
+  const appIdCleared = Boolean(settings.square_application_id_cleared);
+  const locIdCleared = Boolean(settings.square_location_id_cleared);
+  const tokenCleared = Boolean(settings.square_access_token_cleared);
+
+  const dbAppId = String(settings.square_application_id || '').trim();
+  const dbLocId = String(settings.square_location_id || '').trim();
+  const dbToken = String(settings.square_access_token || '').trim();
+  const dbEnv = String(settings.square_environment || '').trim().toLowerCase();
+
+  const applicationId = appIdCleared
+    ? ''
+    : dbAppId || String(process.env.SQUARE_APPLICATION_ID || 'sq0idp-u3VOYXwaRzvERP4uTb7LZA').trim();
+  const locationId = locIdCleared
+    ? ''
+    : dbLocId || String(process.env.SQUARE_LOCATION_ID || 'L9YE0DK6Q2NRS').trim();
+  const accessToken = tokenCleared
+    ? ''
+    : dbToken || String(process.env.SQUARE_ACCESS_TOKEN || '').trim();
+  const envRaw = dbEnv || String(process.env.SQUARE_ENVIRONMENT || 'production').trim().toLowerCase();
+  const environment = envRaw === 'sandbox' ? 'sandbox' : 'production';
+
+  return {
+    applicationId,
+    locationId,
+    accessToken,
+    environment,
+    accessTokenFromDb: Boolean(!tokenCleared && dbToken),
+    accessTokenCleared: tokenCleared,
+  };
+}
+
+export function sanitizeSettingsForAdmin(settings: WebsiteSettings & Record<string, any>): WebsiteSettings {
+  const creds = getEffectiveSquareCredentials(settings);
+  const clone: Record<string, any> = { ...settings };
+  delete clone.square_access_token;
+  delete clone.square_access_token_cleared;
+  delete clone.square_application_id_cleared;
+  delete clone.square_location_id_cleared;
+  delete clone.clear_square_access_token;
+
+  return {
+    ...(clone as WebsiteSettings),
+    square_application_id: creds.applicationId,
+    square_location_id: creds.locationId,
+    square_environment: creds.environment,
+    square_access_token_configured: Boolean(creds.accessToken),
+    square_access_token_masked: maskSecret(creds.accessToken),
+  };
+}
+
+export function sanitizeSettingsForPublic(settings: WebsiteSettings & Record<string, any>): WebsiteSettings {
+  const creds = getEffectiveSquareCredentials(settings);
+  const clone: Record<string, any> = { ...settings };
+  delete clone.square_access_token;
+  delete clone.square_access_token_cleared;
+  delete clone.square_application_id_cleared;
+  delete clone.square_location_id_cleared;
+  delete clone.clear_square_access_token;
+  delete clone.square_access_token_configured;
+  delete clone.square_access_token_masked;
+
+  return {
+    ...(clone as WebsiteSettings),
+    square_application_id: creds.applicationId,
+    square_location_id: creds.locationId,
+    square_environment: creds.environment,
+  };
+}
+
+export async function getWebsiteSettings(): Promise<WebsiteSettings & Record<string, any>> {
   const row = await db.queryOne<{ value_json: string }>(
     'SELECT value_json FROM website_settings WHERE key = $1',
     ['store_config']
@@ -44,7 +121,7 @@ export async function getWebsiteSettings(): Promise<WebsiteSettings> {
   if (!row) return { ...DEFAULT_SETTINGS };
   try {
     const parsed = JSON.parse(row.value_json);
-    return {
+    const merged: WebsiteSettings & Record<string, any> = {
       ...DEFAULT_SETTINGS,
       ...parsed,
       // Always reflect server env verification state safely
@@ -52,28 +129,38 @@ export async function getWebsiteSettings(): Promise<WebsiteSettings> {
         process.env.FLUTTERWAVE_CAD_VERIFIED === 'true' && Boolean(parsed.flutterwave_cad_verified),
       flutterwave_public_key:
         parsed.flutterwave_public_key || process.env.FLUTTERWAVE_PUBLIC_KEY || '',
-      square_application_id:
-        process.env.SQUARE_APPLICATION_ID || parsed.square_application_id || '',
-      square_location_id:
-        process.env.SQUARE_LOCATION_ID || parsed.square_location_id || 'L9YE0DK6Q2NRS',
-      square_environment:
-        process.env.SQUARE_ENVIRONMENT || parsed.square_environment || 'production',
       square_enabled:
-        Boolean(parsed.square_enabled) || Boolean(process.env.SQUARE_ACCESS_TOKEN),
+        parsed.square_enabled !== undefined ? asBool(parsed.square_enabled) : true,
+      bank_transfer_enabled:
+        parsed.bank_transfer_enabled !== undefined ? asBool(parsed.bank_transfer_enabled) : true,
+      pay_on_delivery_enabled:
+        parsed.pay_on_delivery_enabled !== undefined ? asBool(parsed.pay_on_delivery_enabled) : true,
+      whatsapp_enabled:
+        parsed.whatsapp_enabled !== undefined ? asBool(parsed.whatsapp_enabled) : true,
     };
+
+    const creds = getEffectiveSquareCredentials(merged);
+    merged.square_application_id = creds.applicationId;
+    merged.square_location_id = creds.locationId;
+    merged.square_environment = creds.environment;
+    if (!merged.square_access_token && creds.accessToken) {
+      merged.square_access_token = creds.accessToken;
+    }
+    return merged;
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
 }
 
-export async function saveWebsiteSettings(settings: WebsiteSettings): Promise<WebsiteSettings> {
+export async function saveWebsiteSettings(settings: WebsiteSettings & Record<string, any>): Promise<WebsiteSettings> {
   await db.execute(
     `INSERT INTO website_settings (key, value_json, updated_at)
      VALUES ($1, $2, NOW())
      ON CONFLICT (key) DO UPDATE SET value_json = EXCLUDED.value_json, updated_at = NOW()`,
     ['store_config', JSON.stringify(settings)]
   );
-  return getWebsiteSettings();
+  const fresh = await getWebsiteSettings();
+  return sanitizeSettingsForAdmin(fresh);
 }
 
 export async function getHomepageSections(): Promise<HomepageSection[]> {
@@ -337,18 +424,7 @@ export function calculateShippingAndTax(params: {
   const activeZones = params.settings.shipping_zones.filter(
     (z) => z.is_active && z.country === params.country
   );
-  const fallbackZone = {
-    id: params.country === 'CA' ? 'sz_ca_standard' : 'sz_us_standard',
-    country: params.country,
-    country_name: params.country === 'CA' ? 'Canada' : 'United States',
-    method_name: params.country === 'CA' ? 'Canada Standard Shipping' : 'United States Standard Shipping',
-    description: 'Delivered via Express Courier',
-    rate_cents: params.country === 'CA' ? 1500 : 2500,
-    free_threshold_cents: params.country === 'CA' ? 15000 : 25000,
-    estimated_delivery: params.country === 'CA' ? '3-5 Business Days' : '4-7 Business Days',
-    is_active: true,
-  };
-  const zonesToUse = activeZones.length > 0 ? activeZones : [fallbackZone];
+  const zonesToUse = activeZones;
   const chosenZone =
     zonesToUse.find((z) => z.id === params.shippingZoneId) || zonesToUse[0] || null;
 

@@ -181,6 +181,12 @@ try {
     if ($method === 'POST' && $path === '/api/orders/whatsapp') {
         CheckoutRoutes::whatsappOrder();
     }
+    if ($method === 'POST' && $path === '/api/orders/bank-transfer') {
+        CheckoutRoutes::bankTransferOrder();
+    }
+    if ($method === 'POST' && $path === '/api/orders/pay-on-delivery') {
+        CheckoutRoutes::payOnDeliveryOrder();
+    }
     if ($method === 'POST' && $path === '/api/payments/square/charge') {
         CheckoutRoutes::squareCharge();
     }
@@ -351,6 +357,9 @@ try {
     }
     if ($method === 'GET' && $path === '/api/admin/settings') {
         AdminRoutes::getSettings();
+    }
+    if ($method === 'GET' && $path === '/api/admin/square/verify') {
+        AdminRoutes::verifySquare();
     }
     if ($method === 'PUT' && $path === '/api/admin/settings') {
         AdminRoutes::updateSettings();

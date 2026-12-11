@@ -34,6 +34,93 @@ final class StoreHelpers
         return $scheme === 'http' || $scheme === 'https';
     }
 
+    public static function maskSecret(string $value): string
+    {
+        $clean = trim($value);
+        if ($clean === '') {
+            return '';
+        }
+        if (strlen($clean) <= 10) {
+            return '••••••••';
+        }
+        return substr($clean, 0, 6) . '••••••' . substr($clean, -4);
+    }
+
+    /**
+     * @param array<string, mixed> $settings
+     * @return array{applicationId: string, locationId: string, accessToken: string, environment: string}
+     */
+    public static function getEffectiveSquareCredentials(array $settings): array
+    {
+        $appIdCleared = Mappers::asBool($settings['square_application_id_cleared'] ?? false);
+        $locIdCleared = Mappers::asBool($settings['square_location_id_cleared'] ?? false);
+        $tokenCleared = Mappers::asBool($settings['square_access_token_cleared'] ?? false);
+
+        $dbAppId = trim((string) ($settings['square_application_id'] ?? ''));
+        $dbLocId = trim((string) ($settings['square_location_id'] ?? ''));
+        $dbToken = trim((string) ($settings['square_access_token'] ?? ''));
+        $dbEnv = strtolower(trim((string) ($settings['square_environment'] ?? '')));
+
+        $applicationId = $appIdCleared ? '' : ($dbAppId !== '' ? $dbAppId : Env::get('SQUARE_APPLICATION_ID', 'sq0idp-u3VOYXwaRzvERP4uTb7LZA'));
+        $locationId = $locIdCleared ? '' : ($dbLocId !== '' ? $dbLocId : Env::get('SQUARE_LOCATION_ID', 'L9YE0DK6Q2NRS'));
+        $accessToken = $tokenCleared ? '' : ($dbToken !== '' ? $dbToken : Env::get('SQUARE_ACCESS_TOKEN', ''));
+        $envRaw = $dbEnv !== '' ? $dbEnv : strtolower(Env::get('SQUARE_ENVIRONMENT', 'production'));
+        $environment = $envRaw === 'sandbox' ? 'sandbox' : 'production';
+
+        return [
+            'applicationId' => $applicationId,
+            'locationId' => $locationId,
+            'accessToken' => $accessToken,
+            'environment' => $environment,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $settings
+     * @return array<string, mixed>
+     */
+    public static function sanitizeSettingsForAdmin(array $settings): array
+    {
+        $creds = self::getEffectiveSquareCredentials($settings);
+        $clone = $settings;
+        unset(
+            $clone['square_access_token'],
+            $clone['square_access_token_cleared'],
+            $clone['square_application_id_cleared'],
+            $clone['square_location_id_cleared'],
+            $clone['clear_square_access_token']
+        );
+        $clone['square_application_id'] = $creds['applicationId'];
+        $clone['square_location_id'] = $creds['locationId'];
+        $clone['square_environment'] = $creds['environment'];
+        $clone['square_access_token_configured'] = $creds['accessToken'] !== '';
+        $clone['square_access_token_masked'] = self::maskSecret($creds['accessToken']);
+        return $clone;
+    }
+
+    /**
+     * @param array<string, mixed> $settings
+     * @return array<string, mixed>
+     */
+    public static function sanitizeSettingsForPublic(array $settings): array
+    {
+        $creds = self::getEffectiveSquareCredentials($settings);
+        $clone = $settings;
+        unset(
+            $clone['square_access_token'],
+            $clone['square_access_token_cleared'],
+            $clone['square_application_id_cleared'],
+            $clone['square_location_id_cleared'],
+            $clone['clear_square_access_token'],
+            $clone['square_access_token_configured'],
+            $clone['square_access_token_masked']
+        );
+        $clone['square_application_id'] = $creds['applicationId'];
+        $clone['square_location_id'] = $creds['locationId'];
+        $clone['square_environment'] = $creds['environment'];
+        return $clone;
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -51,10 +138,18 @@ final class StoreHelpers
         $merged = array_merge($defaults, $parsed);
         $merged['flutterwave_cad_verified'] = Env::bool('FLUTTERWAVE_CAD_VERIFIED', false) && Mappers::asBool($merged['flutterwave_cad_verified'] ?? false);
         $merged['flutterwave_public_key'] = (string) (($merged['flutterwave_public_key'] ?? '') ?: Env::get('FLUTTERWAVE_PUBLIC_KEY', ''));
-        $merged['square_application_id'] = Env::get('SQUARE_APPLICATION_ID', '') ?: (string) ($merged['square_application_id'] ?? '');
-        $merged['square_location_id'] = Env::get('SQUARE_LOCATION_ID', '') ?: (string) ($merged['square_location_id'] ?? 'L9YE0DK6Q2NRS');
-        $merged['square_environment'] = Env::get('SQUARE_ENVIRONMENT', '') ?: (string) ($merged['square_environment'] ?? 'production');
-        $merged['square_enabled'] = Mappers::asBool($merged['square_enabled'] ?? false) || Env::get('SQUARE_ACCESS_TOKEN', '') !== '';
+        $merged['square_enabled'] = array_key_exists('square_enabled', $parsed) ? Mappers::asBool($parsed['square_enabled']) : true;
+        $merged['bank_transfer_enabled'] = array_key_exists('bank_transfer_enabled', $parsed) ? Mappers::asBool($parsed['bank_transfer_enabled']) : true;
+        $merged['pay_on_delivery_enabled'] = array_key_exists('pay_on_delivery_enabled', $parsed) ? Mappers::asBool($parsed['pay_on_delivery_enabled']) : true;
+        $merged['whatsapp_enabled'] = array_key_exists('whatsapp_enabled', $parsed) ? Mappers::asBool($parsed['whatsapp_enabled']) : true;
+
+        $creds = self::getEffectiveSquareCredentials($merged);
+        $merged['square_application_id'] = $creds['applicationId'];
+        $merged['square_location_id'] = $creds['locationId'];
+        $merged['square_environment'] = $creds['environment'];
+        if (($merged['square_access_token'] ?? '') === '' && $creds['accessToken'] !== '') {
+            $merged['square_access_token'] = $creds['accessToken'];
+        }
         return $merged;
     }
 
@@ -71,7 +166,7 @@ final class StoreHelpers
              ON DUPLICATE KEY UPDATE value_json = VALUES(value_json), updated_at = UTC_TIMESTAMP()',
             ['store_config', $json ?: '{}']
         );
-        return self::getWebsiteSettings();
+        return self::sanitizeSettingsForAdmin(self::getWebsiteSettings());
     }
 
     /**
@@ -214,20 +309,8 @@ final class StoreHelpers
             static fn ($z): bool => is_array($z) && Mappers::asBool($z['is_active'] ?? false) && (($z['country'] ?? '') === $country)
         ));
 
-        $fallbackZone = [
-            'id' => $country === 'CA' ? 'sz_ca_standard' : 'sz_us_standard',
-            'country' => $country,
-            'country_name' => $country === 'CA' ? 'Canada' : 'United States',
-            'method_name' => $country === 'CA' ? 'Canada Standard Shipping' : 'United States Standard Shipping',
-            'description' => 'Delivered via Express Courier',
-            'rate_cents' => $country === 'CA' ? 1500 : 2500,
-            'free_threshold_cents' => $country === 'CA' ? 15000 : 25000,
-            'estimated_delivery' => $country === 'CA' ? '3-5 Business Days' : '4-7 Business Days',
-            'is_active' => true,
-        ];
-
-        $zonesToUse = count($activeZones) > 0 ? $activeZones : [$fallbackZone];
-        $chosenZone = $zonesToUse[0];
+        $zonesToUse = $activeZones;
+        $chosenZone = count($zonesToUse) > 0 ? $zonesToUse[0] : null;
         if ($shippingZoneId !== null && $shippingZoneId !== '') {
             foreach ($zonesToUse as $z) {
                 if (($z['id'] ?? '') === $shippingZoneId) {
