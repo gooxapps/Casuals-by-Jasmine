@@ -1,4 +1,5 @@
 import type { MediaAsset } from '../types/store';
+import { apiUrl } from '../lib/apiBase';
 
 async function optimizeOversizedImage(file: File): Promise<File> {
   const mime = (file.type || '').toLowerCase();
@@ -109,7 +110,7 @@ export async function uploadAdminImage(
     headers.Authorization = `Bearer ${adminToken}`;
   }
 
-  const res = await fetch('/api/admin/media/upload', {
+  const res = await fetch(apiUrl('/api/admin/media/upload'), {
     method: 'POST',
     credentials: 'include',
     headers,

@@ -4,6 +4,7 @@ import { ArrowRight, MessageCircle, Minus, Plus, ShoppingBag, Trash2 } from 'luc
 import { useStore } from '../context/StoreContext';
 import { formatCAD } from '../utils/currency';
 import { SafeImage } from '../components/SafeImage';
+import { apiUrl } from '../lib/apiBase';
 
 export function CartPage() {
   const { cart, updateCartQty, removeFromCart, cartSubtotalCents } = useStore();
@@ -23,7 +24,7 @@ export function CartPage() {
       setQuote(null);
       return;
     }
-    fetch('/api/shipping-tax-quote', {
+    fetch(apiUrl('/api/shipping-tax-quote'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

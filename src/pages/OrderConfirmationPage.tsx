@@ -5,6 +5,7 @@ import { useStore } from '../context/StoreContext';
 import { formatCAD } from '../utils/currency';
 import { downloadAuthorizedPdf } from '../utils/downloadPdf';
 import type { OrderRecord } from '../types/store';
+import { apiUrl } from '../lib/apiBase';
 
 export function OrderConfirmationPage() {
   const { reference } = useParams();
@@ -24,9 +25,11 @@ export function OrderConfirmationPage() {
         const txRef = searchParams.get('tx_ref');
         if (txId && txRef) {
           const verifyRes = await fetch(
-            `/api/payments/flutterwave/verify?transaction_id=${encodeURIComponent(
-              txId
-            )}&tx_ref=${encodeURIComponent(txRef)}`
+            apiUrl(
+              `/api/payments/flutterwave/verify?transaction_id=${encodeURIComponent(
+                txId
+              )}&tx_ref=${encodeURIComponent(txRef)}`
+            )
           );
           if (verifyRes.ok) {
             const vData = await verifyRes.json();
@@ -36,7 +39,7 @@ export function OrderConfirmationPage() {
           }
         }
 
-        const res = await fetch(`/api/customer/orders/${encodeURIComponent(reference)}`, {
+        const res = await fetch(apiUrl(`/api/customer/orders/${encodeURIComponent(reference)}`), {
           headers: customerToken ? { Authorization: `Bearer ${customerToken}` } : {},
         });
         if (!cancelled && res.ok) {

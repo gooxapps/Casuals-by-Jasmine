@@ -41,6 +41,7 @@ import {
   useStore,
 } from '../../context/StoreContext';
 import type { PremiumEntitlement } from '../../types/store';
+import { apiUrl, resolveApiMediaUrl } from '../../lib/apiBase';
 import {
   EmailAutomationPreview,
   GenericLockedPremiumView,
@@ -158,7 +159,7 @@ export function AdminDashboard() {
   }, [section, activeTab, admin, adminToken, checkingAdminSession, navigate]);
 
   useEffect(() => {
-    fetch('/api/admin/bootstrap-status', { credentials: 'include' })
+    fetch(apiUrl('/api/admin/bootstrap-status'), { credentials: 'include' })
       .then((r) => r.json())
       .then((d) => setNeedsSetup(Boolean(d.needsSetup)))
       .catch(() => {})
@@ -167,7 +168,7 @@ export function AdminDashboard() {
 
   useEffect(() => {
     if (!adminToken) return;
-    fetch('/api/admin/entitlements', {
+    fetch(apiUrl('/api/admin/entitlements'), {
       credentials: 'include',
       headers: { Authorization: `Bearer ${adminToken}` },
     })
@@ -180,7 +181,7 @@ export function AdminDashboard() {
     e.preventDefault();
     setAuthSubmitting(true);
     try {
-      const res = await fetch('/api/admin/bootstrap', {
+      const res = await fetch(apiUrl('/api/admin/bootstrap'), {
         method: 'POST',
         credentials: 'include',
         headers: {
@@ -206,7 +207,7 @@ export function AdminDashboard() {
     e.preventDefault();
     setAuthSubmitting(true);
     try {
-      const res = await fetch('/api/admin/login', {
+      const res = await fetch(apiUrl('/api/admin/login'), {
         method: 'POST',
         credentials: 'include',
         headers: {
@@ -395,7 +396,7 @@ export function AdminDashboard() {
         <div className="p-5 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <img
-              src={storefront.settings?.logo_url || '/assets/aistudio/image_55b8d6d3.png'}
+              src={resolveApiMediaUrl(storefront.settings?.logo_url) || '/assets/aistudio/image_55b8d6d3.png'}
               alt="CBJ Crest"
               className="w-12 h-12 rounded-full object-contain bg-white p-0.5 shrink-0"
             />

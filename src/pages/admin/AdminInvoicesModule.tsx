@@ -13,6 +13,7 @@ import {
 import { useStore } from '../../context/StoreContext';
 import { dollarsToCents, formatCAD } from '../../utils/currency';
 import { downloadAuthorizedPdf } from '../../utils/downloadPdf';
+import { apiUrl, resolveApiMediaUrl } from '../../lib/apiBase';
 import type { Product } from '../../types/store';
 
 interface InvoiceLineItem {
@@ -102,7 +103,7 @@ export function AdminInvoicesModule() {
       if (q) params.set('q', q);
       if (statusFilter) params.set('status', statusFilter);
       if (sourceFilter) params.set('source', sourceFilter);
-      const res = await fetch(`/api/admin/invoices?${params.toString()}`, {
+      const res = await fetch(apiUrl(`/api/admin/invoices?${params.toString()}`), {
         credentials: 'include',
         headers: { Authorization: `Bearer ${adminToken}` },
       });
@@ -121,7 +122,7 @@ export function AdminInvoicesModule() {
   }, [q, statusFilter, sourceFilter, adminToken]);
 
   useEffect(() => {
-    fetch('/api/admin/products', { headers: { Authorization: `Bearer ${adminToken}` } })
+    fetch(apiUrl('/api/admin/products'), { headers: { Authorization: `Bearer ${adminToken}` } })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => d?.products && setProducts(d.products))
       .catch(() => {});
@@ -145,7 +146,7 @@ export function AdminInvoicesModule() {
   };
 
   const handleExportCsv = async () => {
-    const res = await fetch('/api/admin/invoices/export/csv', {
+    const res = await fetch(apiUrl('/api/admin/invoices/export/csv'), {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     if (!res.ok) {
@@ -202,7 +203,7 @@ export function AdminInvoicesModule() {
         })),
       };
 
-      const res = await fetch('/api/admin/invoices', {
+      const res = await fetch(apiUrl('/api/admin/invoices'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -229,7 +230,7 @@ export function AdminInvoicesModule() {
   };
 
   const handleUpdateCustomStatus = async (id: string, payment_status: string) => {
-    const res = await fetch(`/api/admin/invoices/custom/${id}`, {
+    const res = await fetch(apiUrl(`/api/admin/invoices/custom/${id}`), {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -244,7 +245,7 @@ export function AdminInvoicesModule() {
   };
 
   const handleDeleteCustom = async (id: string) => {
-    const res = await fetch(`/api/admin/invoices/custom/${id}`, {
+    const res = await fetch(apiUrl(`/api/admin/invoices/custom/${id}`), {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${adminToken}` },
     });
@@ -718,7 +719,7 @@ export function AdminInvoicesModule() {
             <div className="flex items-start justify-between border-b border-black/8 pb-4">
               <div className="flex items-center gap-3">
                 <img
-                  src={storefront.settings?.logo_url || '/assets/aistudio/image_55b8d6d3.png'}
+                  src={resolveApiMediaUrl(storefront.settings?.logo_url) || '/assets/aistudio/image_55b8d6d3.png'}
                   alt="CBJ Crest"
                   className="w-12 h-12 rounded-full object-contain border border-black/10"
                 />

@@ -5,6 +5,7 @@ import type { Collection, Product } from '../types/store';
 import { useStore } from '../context/StoreContext';
 import { ProductCard } from '../components/ProductCard';
 import { SafeImage } from '../components/SafeImage';
+import { apiUrl } from '../lib/apiBase';
 
 export function ShopPage({ mode = 'shop' }: { mode?: 'shop' | 'collections' }) {
   const { slug } = useParams();
@@ -88,7 +89,7 @@ export function ShopPage({ mode = 'shop' }: { mode?: 'shop' | 'collections' }) {
     params.set('page', String(page));
     params.set('limit', '20');
 
-    fetch(`/api/products?${params.toString()}`)
+    fetch(apiUrl(`/api/products?${params.toString()}`))
       .then((r) => r.json())
       .then((data) => {
         if (cancelled) return;

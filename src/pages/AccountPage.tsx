@@ -15,6 +15,7 @@ import { formatCAD } from '../utils/currency';
 import { downloadAuthorizedPdf } from '../utils/downloadPdf';
 import type { OrderRecord, Product } from '../types/store';
 import { ProductCard } from '../components/ProductCard';
+import { apiUrl } from '../lib/apiBase';
 
 export function AccountPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -63,14 +64,14 @@ export function AccountPage() {
 
   useEffect(() => {
     if (!customerToken) return;
-    fetch('/api/customer/orders', {
+    fetch(apiUrl('/api/customer/orders'), {
       headers: { Authorization: `Bearer ${customerToken}` },
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => d && setOrders(d.orders || []))
       .catch(() => {});
 
-    fetch('/api/customer/addresses', {
+    fetch(apiUrl('/api/customer/addresses'), {
       headers: { Authorization: `Bearer ${customerToken}` },
     })
       .then((r) => (r.ok ? r.json() : null))
@@ -83,7 +84,7 @@ export function AccountPage() {
       setWishlistProducts([]);
       return;
     }
-    fetch('/api/products?limit=48')
+    fetch(apiUrl('/api/products?limit=48'))
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d?.items) {
@@ -98,7 +99,7 @@ export function AccountPage() {
     setSubmitting(true);
     try {
       if (authMode === 'login') {
-        const res = await fetch('/api/customer/login', {
+        const res = await fetch(apiUrl('/api/customer/login'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email, password }),
@@ -108,7 +109,7 @@ export function AccountPage() {
         setCustomerSession(data.token, data.customer);
         showToast(`Welcome back, ${data.customer.full_name}!`, 'success');
       } else if (authMode === 'register') {
-        const res = await fetch('/api/customer/register', {
+        const res = await fetch(apiUrl('/api/customer/register'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email, fullName, phone, password }),
@@ -118,7 +119,7 @@ export function AccountPage() {
         setCustomerSession(data.token, data.customer);
         showToast('Account created successfully!', 'success');
       } else {
-        const res = await fetch('/api/customer/reset-password', {
+        const res = await fetch(apiUrl('/api/customer/reset-password'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email, currentPassword: password, newPassword }),
@@ -136,7 +137,7 @@ export function AccountPage() {
   const handleProfileUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!customerToken) return;
-    const res = await fetch('/api/customer/me', {
+    const res = await fetch(apiUrl('/api/customer/me'), {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -156,7 +157,7 @@ export function AccountPage() {
   const handleAddAddress = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!customerToken) return;
-    const res = await fetch('/api/customer/addresses', {
+    const res = await fetch(apiUrl('/api/customer/addresses'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -186,7 +187,7 @@ export function AccountPage() {
 
   const handleDeleteAddress = async (id: string) => {
     if (!customerToken) return;
-    await fetch(`/api/customer/addresses/${id}`, {
+    await fetch(apiUrl(`/api/customer/addresses/${id}`), {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${customerToken}` },
     });

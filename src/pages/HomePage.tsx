@@ -14,6 +14,7 @@ import {
 import { useStore } from '../context/StoreContext';
 import { SafeImage } from '../components/SafeImage';
 import { ProductCard } from '../components/ProductCard';
+import { apiUrl } from '../lib/apiBase';
 
 export function HomePage() {
   const { storefront, loadingStorefront, showToast } = useStore();
@@ -32,7 +33,7 @@ export function HomePage() {
     if (!newsletterEmail.trim()) return;
     setSubmittingNewsletter(true);
     try {
-      const res = await fetch('/api/newsletter', {
+      const res = await fetch(apiUrl('/api/newsletter'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: newsletterEmail.trim(), consent: newsletterConsent }),

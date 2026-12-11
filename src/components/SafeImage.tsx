@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { resolveApiMediaUrl } from '../lib/apiBase';
 
 interface SafeImageProps {
   src?: string | null;
@@ -21,11 +22,13 @@ export function SafeImage({
 }: SafeImageProps) {
   const [errored, setErrored] = useState(false);
 
+  const resolvedSrc = resolveApiMediaUrl(src);
+
   useEffect(() => {
     setErrored(false);
-  }, [src]);
+  }, [resolvedSrc]);
 
-  if (!src || errored) {
+  if (!resolvedSrc || errored) {
     return (
       <div
         className={`flex flex-col items-center justify-center bg-gradient-to-br from-[#FFF1F6] via-[#F8F8F8] to-[#FCE4EE] text-center p-4 select-none ${className}`}
@@ -50,7 +53,7 @@ export function SafeImage({
 
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       loading={loading}
       decoding={decoding}

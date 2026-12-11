@@ -11,6 +11,7 @@ import {
 import { useStore } from '../context/StoreContext';
 import { formatCAD } from '../utils/currency';
 import { SafeImage } from '../components/SafeImage';
+import { apiUrl } from '../lib/apiBase';
 
 export function CheckoutPage() {
   const [searchParams] = useSearchParams();
@@ -101,7 +102,7 @@ export function CheckoutPage() {
 
   useEffect(() => {
     if (cart.length === 0) return;
-    fetch('/api/shipping-tax-quote', {
+    fetch(apiUrl('/api/shipping-tax-quote'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -154,7 +155,7 @@ export function CheckoutPage() {
 
     try {
       if (checkoutMethod === 'whatsapp') {
-        const res = await fetch('/api/orders/whatsapp', {
+        const res = await fetch(apiUrl('/api/orders/whatsapp'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
@@ -178,7 +179,7 @@ export function CheckoutPage() {
           return;
         }
         const sourceId = tokenResult.token;
-        const res = await fetch('/api/payments/square/charge', {
+        const res = await fetch(apiUrl('/api/payments/square/charge'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ...payload, sourceId }),
@@ -191,7 +192,7 @@ export function CheckoutPage() {
         clearCart();
         window.location.href = `/order-confirmation/${data.orderReference}`;
       } else {
-        const res = await fetch('/api/payments/flutterwave/initialize', {
+        const res = await fetch(apiUrl('/api/payments/flutterwave/initialize'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),

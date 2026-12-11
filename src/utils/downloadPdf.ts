@@ -1,3 +1,5 @@
+import { apiUrl } from '../lib/apiBase';
+
 export async function downloadAuthorizedPdf(
   url: string,
   filename: string,
@@ -8,7 +10,7 @@ export async function downloadAuthorizedPdf(
     headers.Authorization = `Bearer ${bearerToken}`;
   }
 
-  const res = await fetch(url, { headers });
+  const res = await fetch(apiUrl(url), { headers });
   if (!res.ok) {
     let message = `Failed to download PDF (HTTP ${res.status})`;
     try {

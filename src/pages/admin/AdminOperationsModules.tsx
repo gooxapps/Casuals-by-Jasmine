@@ -19,13 +19,14 @@ import type { OrderRecord, Review, StoreEvent } from '../../types/store';
 import { SafeImage } from '../../components/SafeImage';
 import { uploadAdminImage } from '../../utils/uploadMedia';
 import { downloadAuthorizedPdf } from '../../utils/downloadPdf';
+import { apiUrl } from '../../lib/apiBase';
 
 export function AdminOverviewModule({ onNavigate }: { onNavigate: (tab: string) => void }) {
   const { adminToken } = useStore();
   const [data, setData] = useState<any | null>(null);
 
   useEffect(() => {
-    fetch('/api/admin/overview', {
+    fetch(apiUrl('/api/admin/overview'), {
       headers: { Authorization: `Bearer ${adminToken}` },
     })
       .then((r) => (r.ok ? r.json() : null))
@@ -233,7 +234,7 @@ export function AdminOrdersModule() {
     if (q) params.set('q', q);
     if (statusFilter) params.set('status', statusFilter);
     if (channelFilter) params.set('channel', channelFilter);
-    const res = await fetch(`/api/admin/orders?${params.toString()}`, {
+    const res = await fetch(apiUrl(`/api/admin/orders?${params.toString()}`), {
       credentials: 'include',
       headers: { Authorization: `Bearer ${adminToken}` },
     });
@@ -252,7 +253,7 @@ export function AdminOrdersModule() {
   }, [q, statusFilter, channelFilter, adminToken]);
 
   const handleUpdateOrder = async (orderId: string, patch: any) => {
-    const res = await fetch(`/api/admin/orders/${orderId}`, {
+    const res = await fetch(apiUrl(`/api/admin/orders/${orderId}`), {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -272,7 +273,7 @@ export function AdminOrdersModule() {
   const handleManualConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selected) return;
-    const res = await fetch(`/api/admin/orders/${selected.id}/manual-payment-confirm`, {
+    const res = await fetch(apiUrl(`/api/admin/orders/${selected.id}/manual-payment-confirm`), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -293,7 +294,7 @@ export function AdminOrdersModule() {
   };
 
   const handleCsvExport = async () => {
-    const res = await fetch('/api/admin/orders/export/csv', {
+    const res = await fetch(apiUrl('/api/admin/orders/export/csv'), {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     if (!res.ok) return;
@@ -617,7 +618,7 @@ export function AdminCustomersModule() {
 
   const load = async () => {
     if (!adminToken) return;
-    const res = await fetch('/api/admin/customers', {
+    const res = await fetch(apiUrl('/api/admin/customers'), {
       credentials: 'include',
       headers: { Authorization: `Bearer ${adminToken}` },
     });
@@ -629,7 +630,7 @@ export function AdminCustomersModule() {
   }, [adminToken]);
 
   const openDetail = async (id: string) => {
-    const res = await fetch(`/api/admin/customers/${id}`, {
+    const res = await fetch(apiUrl(`/api/admin/customers/${id}`), {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     if (res.ok) {
@@ -640,7 +641,7 @@ export function AdminCustomersModule() {
   };
 
   const toggleStatus = async (c: any) => {
-    const res = await fetch(`/api/admin/customers/${c.id}`, {
+    const res = await fetch(apiUrl(`/api/admin/customers/${c.id}`), {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -817,7 +818,7 @@ export function AdminReviewsModule() {
 
   const load = async () => {
     if (!adminToken) return;
-    const res = await fetch('/api/admin/reviews', {
+    const res = await fetch(apiUrl('/api/admin/reviews'), {
       credentials: 'include',
       headers: { Authorization: `Bearer ${adminToken}` },
     });
@@ -829,7 +830,7 @@ export function AdminReviewsModule() {
   }, [adminToken]);
 
   const updateStatus = async (id: string, status: string) => {
-    const res = await fetch(`/api/admin/reviews/${id}`, {
+    const res = await fetch(apiUrl(`/api/admin/reviews/${id}`), {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -845,7 +846,7 @@ export function AdminReviewsModule() {
   };
 
   const removeReview = async (id: string) => {
-    const res = await fetch(`/api/admin/reviews/${id}`, {
+    const res = await fetch(apiUrl(`/api/admin/reviews/${id}`), {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${adminToken}` },
     });
@@ -939,7 +940,7 @@ export function AdminEventsModule() {
 
   const load = async () => {
     if (!adminToken) return;
-    const res = await fetch('/api/admin/events', {
+    const res = await fetch(apiUrl('/api/admin/events'), {
       credentials: 'include',
       headers: { Authorization: `Bearer ${adminToken}` },
     });
@@ -954,7 +955,7 @@ export function AdminEventsModule() {
     e.preventDefault();
     const url = editing.id ? `/api/admin/events/${editing.id}` : '/api/admin/events';
     const method = editing.id ? 'PUT' : 'POST';
-    const res = await fetch(url, {
+    const res = await fetch(apiUrl(url), {
       method,
       headers: {
         'Content-Type': 'application/json',
@@ -974,7 +975,7 @@ export function AdminEventsModule() {
   };
 
   const handleDelete = async (id: string) => {
-    await fetch(`/api/admin/events/${id}`, {
+    await fetch(apiUrl(`/api/admin/events/${id}`), {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${adminToken}` },
     });
@@ -1186,7 +1187,7 @@ export function AdminInquiriesModule() {
   const load = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/admin/contact-messages', {
+      const res = await fetch(apiUrl('/api/admin/contact-messages'), {
         headers: { Authorization: `Bearer ${adminToken}` },
       });
       if (res.ok) {
@@ -1209,7 +1210,7 @@ export function AdminInquiriesModule() {
   }, [adminToken]);
 
   const updateInquiry = async (id: string, status: ContactInquiry['status']) => {
-    const res = await fetch(`/api/admin/contact-messages/${id}`, {
+    const res = await fetch(apiUrl(`/api/admin/contact-messages/${id}`), {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',

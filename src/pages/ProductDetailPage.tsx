@@ -18,6 +18,7 @@ import { computeDiscountPercent, formatCAD } from '../utils/currency';
 import { useStore } from '../context/StoreContext';
 import { SafeImage } from '../components/SafeImage';
 import { ProductCard } from '../components/ProductCard';
+import { apiUrl } from '../lib/apiBase';
 
 export function ProductDetailPage() {
   const { slug } = useParams();
@@ -50,7 +51,7 @@ export function ProductDetailPage() {
     if (!slug) return;
     let cancelled = false;
     setLoading(true);
-    fetch(`/api/products/${encodeURIComponent(slug)}`)
+    fetch(apiUrl(`/api/products/${encodeURIComponent(slug)}`))
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((data) => {
         if (cancelled) return;
@@ -166,7 +167,7 @@ export function ProductDetailPage() {
     }
     setSubmittingRev(true);
     try {
-      const res = await fetch('/api/customer/reviews', {
+      const res = await fetch(apiUrl('/api/customer/reviews'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

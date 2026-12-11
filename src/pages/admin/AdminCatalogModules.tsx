@@ -17,6 +17,7 @@ import {
 } from '../../context/StoreContext';
 import { SafeImage } from '../../components/SafeImage';
 import { uploadAdminImage } from '../../utils/uploadMedia';
+import { apiUrl } from '../../lib/apiBase';
 
 const IMAGE_ACCEPT = 'image/*,.jpg,.jpeg,.jfif,.png,.webp,.gif,.avif,.svg,.bmp,.ico,.tiff,.tif,.heic,.heif';
 
@@ -31,7 +32,7 @@ export function AdminMediaModule() {
 
   const loadMedia = async () => {
     if (!adminToken) return;
-    const res = await fetch(`/api/admin/media?q=${encodeURIComponent(query)}`, {
+    const res = await fetch(apiUrl(`/api/admin/media?q=${encodeURIComponent(query)}`), {
       credentials: 'include',
       headers: { Authorization: `Bearer ${adminToken}` },
     });
@@ -83,7 +84,7 @@ export function AdminMediaModule() {
   const handleSaveMeta = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingAsset) return;
-    const res = await fetch(`/api/admin/media/${editingAsset.id}`, {
+    const res = await fetch(apiUrl(`/api/admin/media/${editingAsset.id}`), {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -104,7 +105,7 @@ export function AdminMediaModule() {
   };
 
   const handleDelete = async (id: string) => {
-    const res = await fetch(`/api/admin/media/${id}`, {
+    const res = await fetch(apiUrl(`/api/admin/media/${id}`), {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${adminToken}` },
     });
@@ -308,15 +309,15 @@ export function AdminProductsModule() {
   const loadAll = async () => {
     if (!adminToken) return;
     const [pRes, cRes, mRes] = await Promise.all([
-      fetch('/api/admin/products', {
+      fetch(apiUrl('/api/admin/products'), {
         credentials: 'include',
         headers: { Authorization: `Bearer ${adminToken}` },
       }),
-      fetch('/api/admin/collections', {
+      fetch(apiUrl('/api/admin/collections'), {
         credentials: 'include',
         headers: { Authorization: `Bearer ${adminToken}` },
       }),
-      fetch('/api/admin/media', {
+      fetch(apiUrl('/api/admin/media'), {
         credentials: 'include',
         headers: { Authorization: `Bearer ${adminToken}` },
       }),
@@ -408,7 +409,7 @@ export function AdminProductsModule() {
 
       const url = editing.id ? `/api/admin/products/${editing.id}` : '/api/admin/products';
       const method = editing.id ? 'PUT' : 'POST';
-      const res = await fetch(url, {
+      const res = await fetch(apiUrl(url), {
         method,
         credentials: 'include',
         headers: {
@@ -440,7 +441,7 @@ export function AdminProductsModule() {
   };
 
   const handleDelete = async (id: string) => {
-    const res = await fetch(`/api/admin/products/${id}`, {
+    const res = await fetch(apiUrl(`/api/admin/products/${id}`), {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${adminToken}` },
     });
@@ -987,11 +988,11 @@ export function AdminCollectionsModule() {
   const load = async () => {
     if (!adminToken) return;
     const [cRes, pRes] = await Promise.all([
-      fetch('/api/admin/collections', {
+      fetch(apiUrl('/api/admin/collections'), {
         credentials: 'include',
         headers: { Authorization: `Bearer ${adminToken}` },
       }),
-      fetch('/api/admin/products', {
+      fetch(apiUrl('/api/admin/products'), {
         credentials: 'include',
         headers: { Authorization: `Bearer ${adminToken}` },
       }),
@@ -1015,7 +1016,7 @@ export function AdminCollectionsModule() {
     try {
       const url = editing.id ? `/api/admin/collections/${editing.id}` : '/api/admin/collections';
       const method = editing.id ? 'PUT' : 'POST';
-      const res = await fetch(url, {
+      const res = await fetch(apiUrl(url), {
         method,
         credentials: 'include',
         headers: {
@@ -1284,7 +1285,7 @@ export function AdminInventoryModule() {
 
   const load = async () => {
     if (!adminToken) return;
-    const res = await fetch('/api/admin/inventory', {
+    const res = await fetch(apiUrl('/api/admin/inventory'), {
       credentials: 'include',
       headers: { Authorization: `Bearer ${adminToken}` },
     });
@@ -1302,7 +1303,7 @@ export function AdminInventoryModule() {
   const handleAdjust = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!adjustTarget) return;
-    const res = await fetch('/api/admin/inventory/adjust', {
+    const res = await fetch(apiUrl('/api/admin/inventory/adjust'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

@@ -1,0 +1,18 @@
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Preserve Authorization header across Apache / PHP-FPM / CGI
+  CGIPassAuth On
+  RewriteCond %{HTTP:Authorization} ^(.*)
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%1]
+
+  # Block hidden dotfiles (except .well-known)
+  RewriteRule (^|/)\.(?!well-known) - [F,L,NC]
+
+  # Dispatch all non-existing files/directories to front controller
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^ index.php [QSA,L]
+</IfModule>

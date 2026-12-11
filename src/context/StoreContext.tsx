@@ -11,6 +11,7 @@ import type {
   StoreEvent,
   WebsiteSettings,
 } from '../types/store';
+import { apiUrl } from '../lib/apiBase';
 
 interface ToastState {
   id: number;
@@ -157,7 +158,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const refreshStorefront = useCallback(async () => {
     try {
-      const res = await fetch('/api/storefront', { cache: 'no-store' });
+      const res = await fetch(apiUrl('/api/storefront'), { cache: 'no-store' });
       if (!res.ok) return;
       const data = await res.json();
       const nextState: StorefrontState = {
@@ -190,7 +191,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // Restore persistent HttpOnly cookie admin session on mount / reload / app reopen
   useEffect(() => {
     let active = true;
-    fetch('/api/admin/session', {
+    fetch(apiUrl('/api/admin/session'), {
       credentials: 'include',
       cache: 'no-store',
     })
@@ -235,7 +236,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setCustomer(user);
       if (token) {
         try {
-          const res = await fetch('/api/customer/wishlist', {
+          const res = await fetch(apiUrl('/api/customer/wishlist'), {
             headers: { Authorization: `Bearer ${token}` },
           });
           if (res.ok) {
@@ -268,7 +269,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const logoutAdmin = useCallback(async () => {
     try {
-      await fetch('/api/admin/logout', {
+      await fetch(apiUrl('/api/admin/logout'), {
         method: 'POST',
         credentials: 'include',
         headers: {
@@ -347,12 +348,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (customerToken) {
         try {
           if (exists) {
-            await fetch(`/api/customer/wishlist/${encodeURIComponent(productId)}`, {
+            await fetch(apiUrl(`/api/customer/wishlist/${encodeURIComponent(productId)}`), {
               method: 'DELETE',
               headers: { Authorization: `Bearer ${customerToken}` },
             });
           } else {
-            await fetch('/api/customer/wishlist', {
+            await fetch(apiUrl('/api/customer/wishlist'), {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',

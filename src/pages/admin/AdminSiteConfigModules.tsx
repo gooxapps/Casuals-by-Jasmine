@@ -22,6 +22,7 @@ import { centsToInputDollars, dollarsToCents } from '../../utils/currency';
 import { useStore } from '../../context/StoreContext';
 import { SafeImage } from '../../components/SafeImage';
 import { uploadAdminImage } from '../../utils/uploadMedia';
+import { apiUrl } from '../../lib/apiBase';
 
 const IMAGE_ACCEPT = 'image/*,.heic,.heif,.avif,.svg,.bmp,.ico,.tiff,.tif,.jfif';
 
@@ -31,7 +32,7 @@ export function AdminBrandingModule() {
   const [uploadingField, setUploadingField] = useState<'logo_url' | 'favicon_url' | null>(null);
 
   useEffect(() => {
-    fetch('/api/admin/settings', { headers: { Authorization: `Bearer ${adminToken}` } })
+    fetch(apiUrl('/api/admin/settings'), { headers: { Authorization: `Bearer ${adminToken}` } })
       .then((r) => r.json())
       .then((d) => setSettings(d.settings));
   }, [adminToken]);
@@ -61,7 +62,7 @@ export function AdminBrandingModule() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!settings) return;
-    const res = await fetch('/api/admin/settings', {
+    const res = await fetch(apiUrl('/api/admin/settings'), {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -200,10 +201,10 @@ export function AdminHomepageModule() {
 
   useEffect(() => {
     Promise.all([
-      fetch('/api/admin/homepage', { headers: { Authorization: `Bearer ${adminToken}` } }).then((r) =>
+      fetch(apiUrl('/api/admin/homepage'), { headers: { Authorization: `Bearer ${adminToken}` } }).then((r) =>
         r.json()
       ),
-      fetch('/api/admin/settings', { headers: { Authorization: `Bearer ${adminToken}` } }).then((r) =>
+      fetch(apiUrl('/api/admin/settings'), { headers: { Authorization: `Bearer ${adminToken}` } }).then((r) =>
         r.json()
       ),
     ]).then(([h, s]) => {
@@ -214,7 +215,7 @@ export function AdminHomepageModule() {
 
   const handleSave = async () => {
     const [hRes, sRes] = await Promise.all([
-      fetch('/api/admin/homepage', {
+      fetch(apiUrl('/api/admin/homepage'), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -223,7 +224,7 @@ export function AdminHomepageModule() {
         body: JSON.stringify({ sections }),
       }),
       settings
-        ? fetch('/api/admin/settings', {
+        ? fetch(apiUrl('/api/admin/settings'), {
             method: 'PUT',
             headers: {
               'Content-Type': 'application/json',
@@ -716,7 +717,7 @@ export function AdminPagesModule() {
 
   const load = async () => {
     if (!adminToken) return;
-    const res = await fetch('/api/admin/pages', {
+    const res = await fetch(apiUrl('/api/admin/pages'), {
       credentials: 'include',
       headers: { Authorization: `Bearer ${adminToken}` },
     });
@@ -731,7 +732,7 @@ export function AdminPagesModule() {
     e.preventDefault();
     const url = editing.id ? `/api/admin/pages/${editing.id}` : '/api/admin/pages';
     const method = editing.id ? 'PUT' : 'POST';
-    const res = await fetch(url, {
+    const res = await fetch(apiUrl(url), {
       method,
       headers: {
         'Content-Type': 'application/json',
@@ -747,7 +748,7 @@ export function AdminPagesModule() {
   };
 
   const handleDelete = async (id: string) => {
-    const res = await fetch(`/api/admin/pages/${id}`, {
+    const res = await fetch(apiUrl(`/api/admin/pages/${id}`), {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${adminToken}` },
     });
@@ -881,13 +882,13 @@ export function AdminNavigationModule() {
   const [items, setItems] = useState<NavigationItem[]>([]);
 
   useEffect(() => {
-    fetch('/api/admin/navigation', { headers: { Authorization: `Bearer ${adminToken}` } })
+    fetch(apiUrl('/api/admin/navigation'), { headers: { Authorization: `Bearer ${adminToken}` } })
       .then((r) => r.json())
       .then((d) => setItems(d.items || []));
   }, [adminToken]);
 
   const handleSave = async () => {
-    const res = await fetch('/api/admin/navigation', {
+    const res = await fetch(apiUrl('/api/admin/navigation'), {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -1012,7 +1013,7 @@ export function AdminSettingsModule({ mode = 'settings' }: { mode?: 'settings' |
   const [uploadingOg, setUploadingOg] = useState(false);
 
   useEffect(() => {
-    fetch('/api/admin/settings', { headers: { Authorization: `Bearer ${adminToken}` } })
+    fetch(apiUrl('/api/admin/settings'), { headers: { Authorization: `Bearer ${adminToken}` } })
       .then((r) => r.json())
       .then((d) => {
         setSettings(d.settings);
@@ -1027,7 +1028,7 @@ export function AdminSettingsModule({ mode = 'settings' }: { mode?: 'settings' |
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!settings) return;
-    const res = await fetch('/api/admin/settings', {
+    const res = await fetch(apiUrl('/api/admin/settings'), {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -1609,11 +1610,11 @@ export function AdminUsersModule() {
   const load = async () => {
     if (!adminToken) return;
     const [uRes, lRes] = await Promise.all([
-      fetch('/api/admin/users', {
+      fetch(apiUrl('/api/admin/users'), {
         credentials: 'include',
         headers: { Authorization: `Bearer ${adminToken}` },
       }),
-      fetch('/api/admin/audit-logs', {
+      fetch(apiUrl('/api/admin/audit-logs'), {
         credentials: 'include',
         headers: { Authorization: `Bearer ${adminToken}` },
       }),
@@ -1628,7 +1629,7 @@ export function AdminUsersModule() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await fetch('/api/admin/users', {
+    const res = await fetch(apiUrl('/api/admin/users'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -1647,7 +1648,7 @@ export function AdminUsersModule() {
   };
 
   const handleUpdateUser = async (userId: string, role: AdminRole, isActive: boolean) => {
-    const res = await fetch(`/api/admin/users/${userId}`, {
+    const res = await fetch(apiUrl(`/api/admin/users/${userId}`), {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',

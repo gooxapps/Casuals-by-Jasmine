@@ -1,0 +1,33 @@
+Options -Indexes
+
+<IfModule mod_authz_core.c>
+  <FilesMatch "\.(env|sql|md|log|json)$">
+    Require all denied
+  </FilesMatch>
+</IfModule>
+
+<IfModule !mod_authz_core.c>
+  <FilesMatch "\.(env|sql|md|log|json)$">
+    Order allow,deny
+    Deny from all
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Preserve Authorization header under Apache / CGI / FastCGI / PHP-FPM
+  CGIPassAuth On
+  RewriteCond %{HTTP:Authorization} ^(.*)
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%1]
+
+  # Block direct HTTP access to internal directories and sensitive file types
+  RewriteRule ^(config|database|src|storage)(/|$) - [F,L,NC]
+  RewriteRule (^|/)\.env - [F,L,NC]
+  RewriteRule \.(env|sql|md|log|json)$ - [F,L,NC]
+
+  # Route all API requests through public/index.php
+  RewriteRule ^$ public/index.php [QSA,L]
+  RewriteCond %{REQUEST_URI} !/public/index\.php$
+  RewriteRule ^(.*)$ public/index.php [QSA,L]
+</IfModule>

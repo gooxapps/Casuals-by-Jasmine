@@ -4,6 +4,7 @@ import { Calendar, CheckCircle2, Mail, MapPin, MessageCircle, Phone, Star } from
 import { useStore } from '../context/StoreContext';
 import type { CmsPage, Review, StoreEvent } from '../types/store';
 import { SafeImage } from '../components/SafeImage';
+import { apiUrl } from '../lib/apiBase';
 
 export function CmsContentPage({ forcedSlug }: { forcedSlug?: string }) {
   const { slug: paramSlug } = useParams();
@@ -14,7 +15,7 @@ export function CmsContentPage({ forcedSlug }: { forcedSlug?: string }) {
 
   useEffect(() => {
     setLoading(true);
-    fetch(`/api/pages/${encodeURIComponent(slug)}`)
+    fetch(apiUrl(`/api/pages/${encodeURIComponent(slug)}`))
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         const pg = d?.page || null;
@@ -117,7 +118,7 @@ export function EventsPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/events')
+    fetch(apiUrl('/api/events'))
       .then((r) => r.json())
       .then((d) => setEvents(d.events || []))
       .finally(() => setLoading(false));
@@ -200,7 +201,7 @@ export function ReviewsPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/reviews')
+    fetch(apiUrl('/api/reviews'))
       .then((r) => r.json())
       .then((d) => setReviews(d.reviews || []))
       .finally(() => setLoading(false));

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import type { CmsPage } from '../types/store';
+import { apiUrl } from '../lib/apiBase';
 
 const INQUIRY_TOPICS = [
   'Sizing & Fit',
@@ -48,7 +49,7 @@ export function ContactPage() {
 
   useEffect(() => {
     document.title = 'Contact Us — Casuals by Jasmine (CBJ)';
-    fetch('/api/pages/contact')
+    fetch(apiUrl('/api/pages/contact'))
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d?.page) {
@@ -101,7 +102,7 @@ export function ContactPage() {
 
     setSubmitting(true);
     try {
-      const res = await fetch('/api/contact', {
+      const res = await fetch(apiUrl('/api/contact'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

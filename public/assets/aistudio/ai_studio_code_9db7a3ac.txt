@@ -1,0 +1,54 @@
+PROJECT_SLUG: <project-slug>
+SITE_GMAIL: <site-gmail@gmail.com>
+VERCEL_DOMAIN: <your-project.vercel.app>
+AI_STUDIO_PREVIEW_ORIGIN: <https://ais-dev-xxxx.run.app>
+
+Migrate this project's backend from Express, Drizzle, and PostgreSQL to a PHP 8.2+ REST API using PDO and MySQL for cPanel subfolder hosting, while keeping the existing Vercel/PostgreSQL deployment working untouched until I switch it.
+
+Follow every requirement below in strict order:
+
+1. Preserve & Export Existing PostgreSQL Data (Do NOT delete PostgreSQL)
+- Create scripts/export-postgres-to-mysql.ts and add "db:export-mysql" in package.json to export all existing PostgreSQL tables and rows into php-api/database/seed_export.sql using SET NAMES utf8mb4;, SET FOREIGN_KEY_CHECKS = 0;, INSERT INTO ... ON DUPLICATE KEY UPDATE id = VALUES(id);, and ALTER TABLE ... AUTO_INCREMENT = <max_id + 1>;.
+- Exclude internal secret keys (such as _internal_session_secret) from settings exports.
+- Run the export script so php-api/database/seed_export.sql contains all existing data.
+
+2. Complete MySQL Schema (php-api/database/schema.sql)
+- Recreate every table from the Drizzle schema in MySQL 8.0+ / MariaDB 10.6+ (ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci).
+- Preserve all IDs, slugs, prices, stock quantities, JSON columns, timestamps, publication statuses, foreign keys, and unique indexes.
+
+3. Exact php-api/ Folder Structure (for /home/vantaget/public_html/clientapis/<PROJECT_SLUG>/)
+Create php-api/ with this exact layout:
+- php-api/.htaccess: block direct HTTP access to config/, database/, src/, .env, .sql, .md, .log, .json; preserve Authorization headers (CGIPassAuth On and RewriteRule .* - [E=HTTP_AUTHORIZATION:%1]); fallback-rewrite requests to public/index.php.
+- php-api/.env.example in this exact 12-line key sequence (leave DB_PASS, SESSION_SECRET, and ADMIN_PASSCODE blank):
+  APP_ENV=production
+  FORCE_HTTPS=true
+  ALLOWED_ORIGINS=https://<VERCEL_DOMAIN>,<AI_STUDIO_PREVIEW_ORIGIN>
+  APP_URL=https://vantagetalentsearchglobal.com/clientapis/<PROJECT_SLUG>
+  DB_HOST=localhost
+  DB_PORT=3306
+  DB_NAME=vantaget_<PROJECT_SLUG>
+  DB_USER=vantaget_<PROJECT_SLUG>_user
+  DB_PASS=
+  SESSION_SECRET=
+  ADMIN_PASSCODE=
+  INITIAL_ADMIN_EMAIL=<SITE_GMAIL>
+- php-api/config/Env.php: zero-dependency .env loader.
+- php-api/public/.htaccess: preserve Authorization header, block dotfiles, route non-files to index.php.
+- php-api/public/index.php: load .env, enforce HTTPS & CORS, strip subfolder prefix (/clientapis/<PROJECT_SLUG> and /public) from REQUEST_URI, connect PDO, and dispatch routes (including GET / returning JSON service status).
+- php-api/src/Database.php: PDO MySQL singleton (ERRMODE_EXCEPTION, ATTR_EMULATE_PREPARES => false, utf8mb4).
+- php-api/src/Cors.php: enforce HTTPS in production, reject disallowed origins with 403, never use * wildcard, allow GET, POST, PATCH, PUT, DELETE, OPTIONS and Authorization, Content-Type, X-Cart-Token, X-Requested-With.
+- php-api/src/Response.php, Mappers.php (matching exact camelCase JSON keys expected by the frontend), Auth.php (password_hash/password_verify, HMAC-SHA256 Bearer tokens with hash_equals(), verifyEnvAdminPasscode(), requireAuth, requireAdmin, requireSuperAdmin), and php-api/src/Routes/*.php.
+- php-api/README_CPANEL.md: clear cPanel deployment, AI Studio Secrets live-sync, and Vercel cutover guide.
+
+4. API Parity & Security Rules
+- Implement every public, auth, cart/order, account, media upload/serve, and /api/admin/* endpoint using PDO prepared statements and server-side validation.
+- Support initializing/signing in and password reset with INITIAL_ADMIN_EMAIL=<SITE_GMAIL> and ADMIN_PASSCODE so the admin password can be set cleanly in MySQL.
+- Validate image uploads by size (max 4MB), server MIME type, and file magic bytes.
+
+5. Switchable Frontend & Live Preview Sync (VITE_API_BASE_URL)
+- Add src/lib/apiBase.ts (apiUrl() and resolveApiMediaUrl()) reading import.meta.env.VITE_API_BASE_URL (defaulting to "" so /api/* continues using Express/PostgreSQL until VITE_API_BASE_URL is set).
+- Route every frontend fetch('/api/...') call and /api/media/... image URL through this helper, add VITE_API_BASE_URL="" to root .env.example, and verify npm run build and tsc --noEmit pass with zero errors.
+- Also give me exact instructions to add VITE_API_BASE_URL in AI Studio Secrets (for live preview sync) and in Vercel Environment Variables as Config (not Secret) after cPanel verification.
+
+6. Create Downloadable Zip
+- Package the entire php-api/ folder (including hidden .htaccess files and .env.example, excluding any real .env) into <PROJECT_SLUG>-php-api-cpanel.zip in the project root so I can download it via AI Studio's Download button.
